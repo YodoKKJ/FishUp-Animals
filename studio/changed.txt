@@ -1,0 +1,11 @@
+ReplicatedStorage/Shared/Config.ModuleScript.lua
+ReplicatedStorage/Tutorial/Adapter.ModuleScript.lua
+ReplicatedStorage/Tutorial/Config.ModuleScript.lua
+ReplicatedStorage/UpgradeConfig.ModuleScript.lua
+ServerScriptService/FoodService.Script.lua
+ServerScriptService/RodService.Script.lua
+ServerScriptService/Services/AdminService.Script.lua
+StarterPlayer/StarterPlayerScripts/Controllers/AdminController.LocalScript.lua
+StarterPlayer/StarterPlayerScripts/TargetRangeClient.LocalScript.lua
+StarterPlayer/StarterPlayerScripts/ThrowClient/ShotScene.ModuleScript.lua
+StarterPlayer/StarterPlayerScripts/UnlockNoticeClient.LocalScript.lua

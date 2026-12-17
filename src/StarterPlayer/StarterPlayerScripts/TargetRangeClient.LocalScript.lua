@@ -1,0 +1,822 @@
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local plr = Players.LocalPlayer
+local remotes = RS:WaitForChild("Remotes")
+local exitRemote = remotes:WaitForChild("PullBarExit")
+local shotRemote = remotes:WaitForChild("TargetShot")
+local U = require(RS:WaitForChild("UpgradeConfig"))
+local fmtShort = require(RS:WaitForChild("GameConfig")).fmtShort or tostring
+
+local FISH_ICON = "🐟"
+local okFx, Fx = pcall(function() return require(RS:WaitForChild("Shared"):WaitForChild("FishFx")) end)
+local FONT = Enum.Font.FredokaOne
+
+local LIE = math.rad(82)
+local BAR_BEHIND = 1.4
+local ENTRY_BELOW, ENTRY_ABOVE = 1.0, 5
+
+local rng = Random.new()
+
+local function millsFolder()
+	local map = workspace:FindFirstChild("GameWorld")
+	return map and map:FindFirstChild("Treadmills")
+end
+
+local function millOf(who)
+	local mills = millsFolder()
+	for _, m in ipairs(mills and mills:GetChildren() or {}) do
+		if m:GetAttribute("OwnerUserId") == who.UserId then return m end
+	end
+end
+
+local function ownerOf(mill)
+	local id = mill:GetAttribute("OwnerUserId")
+	return id and Players:GetPlayerByUserId(id) or nil
+end
+
+local predicted = false
+local function active(who)
+	return who:GetAttribute("OnTreadmill") == true or (who == plr and predicted)
+end
+
+local function short(n)
+	local ok, s = pcall(fmtShort, n)
+	return ok and s or tostring(n)
+end
+
+local dummies = {}
+
+local restOf = setmetatable({}, { __mode = "k" })
+
+local function dummyOf(mill)
+	local d = dummies[mill]
+	if d and d.model.Parent then return d end
+	local model = mill:FindFirstChild("TargetDummy")
+	local body = model and model:FindFirstChild("Body")
+	local hinge = body and body.PrimaryPart
+	if not hinge then return nil end
+	local rest = restOf[model] or hinge.CFrame
+	restOf[model] = rest
+	d = {
+		mill = mill, model = model, body = body, rest = rest,
+		angle = LIE, vel = 0, yaw = 0, yawVel = 0, lift = 0, liftVel = 0, up = false,
+		rings = {},
+	}
+	for _, p in ipairs(body:GetChildren()) do
+		if p:IsA("BasePart") and (p.Name:match("^Ring") or p.Name == "Bullseye") then
+			d.rings[p] = p.Color
+		end
+	end
+	dummies[mill] = d
+	if model:GetAttribute("Pond") then
+		-- a fishing pond: nothing tips over, the fish swims around and jumps when you cast
+		d.pond = true
+		local fish = body:FindFirstChild("PondFish")
+		local bull = body:FindFirstChild("Bullseye")
+		d.fish = fish
+		d.centre = bull and bull.Position or rest.Position
+		d.swimR = fish and ((fish:GetPivot().Position - d.centre) * Vector3.new(1, 0, 1)).Magnitude or 2
+		d.swimY = fish and fish:GetPivot().Position.Y or d.centre.Y
+		d.swimA = math.random() * math.pi * 2
+		d.jumpT = -10
+		return d
+	end
+	body:PivotTo(d.rest * CFrame.Angles(LIE, 0, 0))
+	return d
+end
+
+local function setUp(d, up)
+	if d.up == up then return end
+	d.up = up
+	if up then
+		d.vel = -14
+		d.liftVel = 9
+	else
+		d.vel = 2
+	end
+end
+
+local JUMP = 0.75
+local function stepPond(d, dt)
+	local fish = d.fish
+	if not (fish and fish.Parent) then return end
+	local now = os.clock()
+	local e = now - d.jumpT
+	if e < JUMP and d.jumpFrom and d.jumpTo then
+		-- leap out of the water in an arc toward where the bobber landed, spinning a little
+		local k = e / JUMP
+		local p = d.jumpFrom:Lerp(d.jumpTo, k) + Vector3.new(0, 4.2 * 4 * k * (1 - k), 0)
+		local dir = (d.jumpTo - d.jumpFrom) * Vector3.new(1, 0, 1)
+		if dir.Magnitude < 0.1 then dir = Vector3.xAxis end
+		local pitch = math.rad(55) * (1 - 2 * k)
+		fish:PivotTo(CFrame.lookAt(p, p + dir) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(0, 0, pitch) * CFrame.Angles(math.sin(k * math.pi * 2) * 0.6, 0, 0))
+		if k > 0.92 and not d.landed then
+			d.landed = true
+			if okFx then pcall(Fx.splash, d.jumpTo, 0.6) pcall(Fx.ring, d.jumpTo, 3) end
+		end
+		return
+	end
+	if d.jumpTo and e >= JUMP then
+		-- keep swimming from where it fell back in
+		local off = (d.jumpTo - d.centre) * Vector3.new(1, 0, 1)
+		d.swimA = math.atan2(off.Z, off.X)
+		d.jumpTo = nil
+	end
+	d.swimA += dt * 1.1
+	local r = d.swimR
+	local p = d.centre + Vector3.new(math.cos(d.swimA) * r, 0, math.sin(d.swimA) * r)
+	p = Vector3.new(p.X, d.swimY + math.sin(now * 3) * 0.08, p.Z)
+	local tangent = Vector3.new(-math.sin(d.swimA), 0, math.cos(d.swimA))
+	fish:PivotTo(CFrame.lookAt(p, p + tangent) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.sin(now * 9) * 0.12, 0, 0))
+end
+
+local function stepDummy(d, dt)
+	if d.pond then return stepPond(d, dt) end
+	local target = d.up and 0 or LIE
+	local k, c = 150, 9
+	if not d.up then k, c = 70, 10 end
+	d.vel += (-(d.angle - target) * k - d.vel * c) * dt
+	d.angle += d.vel * dt
+	if not d.up and d.angle > LIE then
+		d.angle = LIE
+		d.vel = -d.vel * 0.3
+	end
+	d.yawVel += (-d.yaw * 120 - d.yawVel * 7) * dt
+	d.yaw += d.yawVel * dt
+	d.liftVel -= 60 * dt
+	d.lift += d.liftVel * dt
+	if d.lift < 0 then
+		d.lift = 0
+		d.liftVel = math.abs(d.liftVel) > 3 and -d.liftVel * 0.35 or 0
+	end
+	d.body:PivotTo(d.rest * CFrame.new(0, d.lift, 0) * CFrame.Angles(d.angle, d.yaw, 0))
+end
+
+local function flashRings(d)
+	for p in pairs(d.rings) do p.Color = Color3.new(1, 1, 1) end
+	task.delay(0.07, function()
+		for p, col in pairs(d.rings) do
+			if p.Parent then p.Color = col end
+		end
+	end)
+end
+
+local infos = {}
+local function infoFor(mill)
+	local d = dummyOf(mill)
+	local plat = d and d.model:FindFirstChild("Platform", true)
+	local point = plat and plat:FindFirstChild("InfoPoint")
+	if not point then return nil end
+	local g = infos[mill]
+	if g and g.Parent then return g end
+	g = Instance.new("BillboardGui")
+	g.Name = "ShotInfo"
+	g.Adornee = point
+	g.Size = UDim2.fromScale(7, 1.6)
+	g.LightInfluence = 0
+	g.MaxDistance = 140
+	g.Parent = point
+	local row = Instance.new("Frame")
+	row.Name = "Row"
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 1)
+	row.Parent = g
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0.02, 0)
+	list.Parent = row
+	local function label(name, text, colour, order)
+		local t = Instance.new("TextLabel")
+		t.Name = name
+		t.BackgroundTransparency = 1
+		t.AutomaticSize = Enum.AutomaticSize.X
+		t.Size = UDim2.fromScale(0, 1)
+		t.Font = FONT
+		t.TextScaled = true
+		t.Text = text
+		t.TextColor3 = colour
+		t.LayoutOrder = order
+		local s = Instance.new("UIStroke")
+		s.Thickness = 3
+		s.Parent = t
+		t.Parent = row
+		return t
+	end
+	label("Amount", "+1", Color3.fromRGB(255, 92, 70), 1)
+	local icon = Instance.new("TextLabel")
+	icon.Name = "Icon"
+	icon.BackgroundTransparency = 1
+	icon.Text = FISH_ICON
+	icon.TextScaled = true
+	icon.Font = FONT
+	icon.Size = UDim2.fromScale(0.95, 0.95)
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	icon.LayoutOrder = 2
+	icon.Parent = row
+	label("Per", "/ cast", Color3.new(1, 1, 1), 3)
+	infos[mill] = g
+	return g
+end
+
+local function refreshInfo(mill)
+	local g = infoFor(mill)
+	if not g then return end
+	local level = math.max(1, math.floor(tonumber(mill:GetAttribute("MillLevel")) or 1))
+	local ok, award = pcall(U.award, level)
+	local owner = ownerOf(mill)
+	local mult = owner and (tonumber(owner:GetAttribute("TrainMult")) or tonumber(owner:GetAttribute("TrailTrain")) or 1) or 1
+	g.Enabled = owner ~= nil
+	g.Row.Amount.Text = "+" .. short(math.max(1, math.floor((ok and award or 1) * mult)))
+end
+
+local GUN_ROT = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, -Vector3.zAxis, Vector3.yAxis)
+
+local function gunPart(model, name, size, cf, colour, shape)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = shape or Enum.PartType.Block
+	p.Size = size
+	p.CFrame = cf
+	p.Color = colour
+	p.Material = Enum.Material.SmoothPlastic
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CastShadow = false
+	p.Parent = model
+	return p
+end
+
+local Rods = require(RS:WaitForChild("RodConfig"))
+local rodModels = RS:WaitForChild("RodModels")
+
+local function buildEquipped(ch, who, hand)
+	local def = who and (Rods.byId(who:GetAttribute("Rod") or "") or Rods.byId(Rods.DEFAULT))
+	local src = def and rodModels:FindFirstChild(def.model)
+	if not (src and src:GetAttribute("Gun") and src:FindFirstChild("Handle")) then return nil end
+	local m = src:Clone()
+	m:ScaleTo(m:GetScale() * (src:GetAttribute("HoldScale") or 0.6))
+	local h = m.Handle
+	local grip = CFrame.fromMatrix(h.Position + h.CFrame.UpVector * 0.2, h.CFrame.RightVector, h.CFrame.UpVector)
+	local rel = grip:Inverse() * m:GetPivot()
+	local att = hand:FindFirstChild("RightGripAttachment")
+	local gripPos = att and att.WorldPosition or (hand.CFrame * CFrame.new(0, -0.6, 0)).Position
+	m:PivotTo(CFrame.fromMatrix(gripPos, -hand.CFrame.UpVector, hand.CFrame.LookVector) * rel)
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.Massless = true
+			p.CastShadow = false
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = hand
+			w.Part1 = p
+			w.Parent = p
+		end
+	end
+	local tipPart = m:FindFirstChild("Tip")
+	local tip
+	if tipPart then
+		tip = Instance.new("Attachment")
+		tip.Name = "TipAtt"
+		tip.Position = Vector3.new(0, tipPart.Size.Y / 2, 0)
+		tip.Parent = tipPart
+	end
+	m.Name = "TrainingPistol"
+	m.Parent = ch
+	return m, tip
+end
+
+local function buildGun(ch, who)
+	local hand = ch:FindFirstChild("RightHand")
+	if not hand then return nil end
+	local held, heldTip = buildEquipped(ch, who, hand)
+	if held then return held, heldTip end
+	local model = Instance.new("Model")
+	model.Name = "TrainingPistol"
+	local base = hand.CFrame * CFrame.new(0, -0.3, 0) * GUN_ROT
+	local blue = Color3.fromRGB(36, 92, 235)
+	local light = Color3.fromRGB(96, 156, 255)
+	local navy = Color3.fromRGB(26, 36, 110)
+	local orange = Color3.fromRGB(255, 120, 24)
+	local handle = gunPart(model, "Handle", Vector3.new(0.3, 0.9, 0.46), base * CFrame.new(0, -0.05, 0.08) * CFrame.Angles(math.rad(-14), 0, 0), navy)
+	gunPart(model, "Body", Vector3.new(0.36, 0.48, 1.55), base * CFrame.new(0, 0.44, -0.42), blue)
+	gunPart(model, "Slide", Vector3.new(0.28, 0.12, 1.35), base * CFrame.new(0, 0.74, -0.42), light)
+	gunPart(model, "Sight", Vector3.new(0.1, 0.12, 0.12), base * CFrame.new(0, 0.84, -1.0), navy)
+	gunPart(model, "Guard", Vector3.new(0.1, 0.08, 0.5), base * CFrame.new(0, -0.02, -0.4), navy)
+	gunPart(model, "Trigger", Vector3.new(0.08, 0.24, 0.08), base * CFrame.new(0, 0.09, -0.33), orange)
+	local muzzle = gunPart(model, "Muzzle", Vector3.new(0.34, 0.44, 0.44), base * CFrame.new(0, 0.44, -1.34) * CFrame.Angles(0, math.rad(90), 0), orange, Enum.PartType.Cylinder)
+	local tip = Instance.new("Attachment")
+	tip.Name = "Tip"
+	tip.WorldPosition = (base * CFrame.new(0, 0.44, -1.6)).Position
+	tip.Parent = muzzle
+	for _, p in ipairs(model:GetChildren()) do
+		if p ~= handle then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = handle
+			w.Part1 = p
+			w.Parent = p
+		end
+	end
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = hand
+	w.Part1 = handle
+	w.Parent = handle
+	model.PrimaryPart = handle
+	model.Parent = ch
+	return model, tip
+end
+
+local shooters = {}
+
+local function motorsOf(ch)
+	local map = {}
+	for _, d in ipairs(ch:GetDescendants()) do
+		if d:IsA("Motor6D") and d.Part1 then
+			map[d.Part1.Name] = map[d.Part1.Name] or d
+		elseif d:IsA("AnimationConstraint") and d.Attachment1 and d.Attachment1.Parent then
+			map[d.Attachment1.Parent.Name] = map[d.Attachment1.Parent.Name] or d
+		end
+	end
+	return map
+end
+
+local function jointPos(j)
+	if j:IsA("Motor6D") then return j.Part0 and (j.Part0.CFrame * j.C0).Position end
+	return j.Attachment0 and j.Attachment0.WorldPosition
+end
+
+local function rot(pitch, yaw, roll)
+	return CFrame.Angles(0, math.rad(yaw or 0), 0) * CFrame.Angles(math.rad(pitch or 0), 0, math.rad(roll or 0))
+end
+
+-- fishing cast cycle: e = seconds since the last cast (big number = just holding the rod)
+-- hold: rod up in front; 0..0.14 wind up over the shoulder; 0.14..0.26 snap forward; then settle back
+local function castPose(e, ay)
+	local wind, snap = 0, 0
+	if e < 0.14 then
+		wind = e / 0.14
+	elseif e < 0.26 then
+		local k = (e - 0.14) / 0.12
+		wind, snap = 1 - k, k
+	elseif e < 0.7 then
+		snap = 1 - (e - 0.26) / 0.44
+		snap = snap * snap
+	end
+	return {
+		UpperTorso = rot(8 * wind - 10 * snap, -6 - 20 * wind + 12 * snap, 0),
+		Head = rot(-4 - 4 * wind + 6 * snap, 6 + ay * 0.4, 0),
+		RightUpperArm = rot(26 + 130 * wind - 10 * snap, ay * 0.5, 8 - 8 * wind),
+		RightLowerArm = rot(76 - 45 * wind - 50 * snap, 0, 0),
+		RightHand = rot(-12 + 10 * wind - 10 * snap, 0, 0),
+		LeftUpperArm = rot(32 + 45 * wind + 8 * snap, -14, 0),
+		LeftLowerArm = rot(62 - 20 * wind, 0, 0),
+		LeftHand = rot(-8, 0, 0),
+	}
+end
+
+local function startShooter(who)
+	local s = shooters[who]
+	local ch = who.Character
+	if not ch then return end
+	local hum = ch:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.RigType ~= Enum.HumanoidRigType.R15 then return end
+	if s and s.ch == ch then
+		s.leaving = false
+		return
+	end
+	if s and s.gun then s.gun:Destroy() end
+	local gun, tip = buildGun(ch, who)
+	shooters[who] = { ch = ch, motors = motorsOf(ch), weight = 0, recoil = 0, gun = gun, tip = tip, leaving = false }
+end
+
+local function stopShooter(who)
+	local s = shooters[who]
+	if s then s.leaving = true end
+end
+
+RunService.PreSimulation:Connect(function(dt)
+	for who, s in pairs(shooters) do
+		if not s.ch.Parent then
+			if s.gun then s.gun:Destroy() end
+			shooters[who] = nil
+			continue
+		end
+		s.weight = math.clamp(s.weight + (s.leaving and -dt / 0.18 or dt / 0.15), 0, 1)
+		s.recoil = math.max(0, s.recoil - dt * 9)
+		if s.leaving and s.weight <= 0 then
+			if s.gun then s.gun:Destroy() end
+			shooters[who] = nil
+			continue
+		end
+		local w = s.weight * s.weight * (3 - 2 * s.weight)
+		local r = s.recoil * s.recoil
+		local ra = s.motors.RightUpperArm
+		if not (ra and ra.Parent) then s.motors = motorsOf(s.ch) end
+		local ap, ay = 0, 6
+		do
+			local root = s.ch:FindFirstChild("HumanoidRootPart")
+			local sh = s.motors.RightUpperArm
+			local mill = millOf(who)
+			local d = mill and dummyOf(mill)
+			local bull = d and d.body:FindFirstChild("Bullseye")
+			local from = sh and jointPos(sh)
+			if root and from and bull then
+				local target = d.rest.Position + (bull.Position - d.body:GetPivot().Position)
+				if d.up then target = bull.Position end
+				local dir = root.CFrame:VectorToObjectSpace(target - from)
+				ap = math.clamp(math.deg(math.atan2(dir.Y, math.sqrt(dir.X * dir.X + dir.Z * dir.Z))), -45, 45)
+				ay = math.clamp(math.deg(math.atan2(-dir.X, -dir.Z)), -60, 60)
+			end
+			s.ap = s.ap and s.ap + (ap - s.ap) * math.min(1, dt * 8) or ap
+			s.ay = s.ay and s.ay + (ay - s.ay) * math.min(1, dt * 8) or ay
+		end
+		for name, cf in pairs(castPose(os.clock() - (s.castAt or -10), s.ay)) do
+			local m = s.motors[name]
+			if m and m.Parent then m.Transform = m.Transform:Lerp(cf, w) end
+		end
+	end
+end)
+
+local function fxPart(size, cf, colour, shape)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Shape = shape or Enum.PartType.Block
+	p.Size = size
+	p.CFrame = cf
+	p.Color = colour
+	p.Parent = workspace
+	return p
+end
+
+local function fade(p, time, goal)
+	goal = goal or {}
+	goal.Transparency = 1
+	TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
+	Debris:AddItem(p, time + 0.05)
+end
+
+local function muzzleFlash(at, dir)
+	-- cast whoosh at the rod tip
+	local ring = fxPart(Vector3.new(0.06, 0.5, 0.5), CFrame.lookAt(at, at + dir) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(230, 245, 255), Enum.PartType.Cylinder)
+	ring.Transparency = 0.4
+	fade(ring, 0.25, { Size = Vector3.new(0.03, 2.4, 2.4) })
+end
+
+local function tracer(from, to)
+	-- fishing line flicks out to the dummy with a bobber on the end
+	local d = to - from
+	local len = d.Magnitude
+	if len < 0.5 then return end
+	local mid = from + d / 2 + Vector3.new(0, math.min(2.5, len * 0.12), 0)
+	for i, seg in ipairs({ { from, mid }, { mid, to } }) do
+		local a, b = seg[1], seg[2]
+		local l = (b - a).Magnitude
+		local line = fxPart(Vector3.new(0.05, 0.05, l), CFrame.lookAt((a + b) / 2, b), Color3.fromRGB(250, 250, 250))
+		line.Material = Enum.Material.SmoothPlastic
+		line.Transparency = 0.1
+		fade(line, 0.35)
+	end
+	local bob = fxPart(Vector3.new(0.5, 0.5, 0.5), CFrame.new(to), Color3.fromRGB(235, 45, 45), Enum.PartType.Ball)
+	bob.Material = Enum.Material.SmoothPlastic
+	local bottom = fxPart(Vector3.new(0.48, 0.48, 0.48), CFrame.new(to - Vector3.new(0, 0.14, 0)), Color3.fromRGB(245, 245, 245), Enum.PartType.Ball)
+	bottom.Material = Enum.Material.SmoothPlastic
+	fade(bob, 0.4)
+	fade(bottom, 0.4)
+end
+
+local function impact(at, towards)
+	local holder = Instance.new("Part")
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.CFrame = CFrame.lookAt(at, at + towards)
+	holder.Parent = workspace
+	local e = Instance.new("ParticleEmitter")
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Rate = 0
+	e.Speed = NumberRange.new(7, 14)
+	e.SpreadAngle = Vector2.new(55, 55)
+	e.Lifetime = NumberRange.new(0.35, 0.65)
+	e.Acceleration = Vector3.new(0, -45, 0)
+	e.Drag = 2
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-300, 300)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.32), NumberSequenceKeypoint.new(1, 0.12) })
+	e.Color = ColorSequence.new(Color3.fromRGB(242, 206, 90), Color3.fromRGB(214, 178, 120))
+	e.Parent = holder
+	e:Emit(12)
+	local star = fxPart(Vector3.new(1.3, 1.3, 1.3), CFrame.new(at), Color3.new(1, 1, 1), Enum.PartType.Ball)
+	fade(star, 0.09, { Size = Vector3.new(0.2, 0.2, 0.2) })
+	Debris:AddItem(holder, 1)
+end
+
+local function popup(at, amount)
+	local holder = Instance.new("Part")
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.CFrame = CFrame.new(at)
+	holder.Parent = workspace
+	local g = Instance.new("BillboardGui")
+	g.Size = UDim2.fromScale(5, 1.7)
+	g.AlwaysOnTop = true
+	g.LightInfluence = 0
+	g.MaxDistance = 120
+	g.StudsOffsetWorldSpace = Vector3.new(0, 0.5, 0)
+	g.Parent = holder
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.3
+	scale.Parent = g
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 1)
+	row.Parent = g
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0.03, 0)
+	list.Parent = row
+	local icon = Instance.new("TextLabel")
+	icon.BackgroundTransparency = 1
+	icon.Text = FISH_ICON
+	icon.TextScaled = true
+	icon.Font = FONT
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	icon.LayoutOrder = 1
+	icon.Parent = row
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.AutomaticSize = Enum.AutomaticSize.X
+	t.Size = UDim2.fromScale(0, 1)
+	t.Font = FONT
+	t.TextScaled = true
+	t.Text = "+" .. short(amount)
+	t.TextColor3 = Color3.fromRGB(255, 92, 70)
+	t.LayoutOrder = 2
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Parent = t
+	t.Parent = row
+	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(g, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(rng:NextNumber(-0.6, 0.6), 3, 0) }):Play()
+	task.delay(0.4, function()
+		local info = TweenInfo.new(0.35)
+		TweenService:Create(t, info, { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+		TweenService:Create(icon, info, { TextTransparency = 1 }):Play()
+	end)
+	Debris:AddItem(holder, 0.9)
+end
+
+local shake = 0
+RunService:BindToRenderStep("TargetRangeShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	if shake <= 0 then return end
+	local cam = workspace.CurrentCamera
+	local a = shake * 0.012
+	cam.CFrame = cam.CFrame * CFrame.Angles(rng:NextNumber(-a, a), rng:NextNumber(-a, a), 0)
+	shake = math.max(0, shake - dt * 8)
+end)
+
+shotRemote.OnClientEvent:Connect(function(who, amount, mill)
+	if typeof(who) ~= "Instance" or typeof(mill) ~= "Instance" then return end
+	local d = dummyOf(mill)
+	if not d then return end
+	local s = shooters[who]
+	local bull = d.body:FindFirstChild("Bullseye")
+	local hit = bull and bull.Position or d.rest.Position + Vector3.new(0, 5, 0)
+	local faceTo = d.rest.LookVector
+	local right = d.rest.RightVector
+	if d.pond then
+		-- the bobber lands somewhere in the water
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0.4, 2.2)
+		hit = d.centre + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		faceTo = Vector3.yAxis
+	else
+		hit += right * rng:NextNumber(-0.45, 0.45) + Vector3.yAxis * rng:NextNumber(-0.45, 0.45) + faceTo * 0.1
+	end
+	local from
+	if s then s.castAt = os.clock() end
+	-- the bobber leaves when the rod snaps forward
+	task.wait(0.2)
+	if not (d.model.Parent) then return end
+	if s and s.tip and s.tip.Parent then
+		from = s.tip.WorldPosition
+		s.recoil = 1
+	else
+		local root = who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+		from = root and (root.Position + Vector3.new(0, 1.2, 0) - faceTo * 2) or hit + faceTo * 10
+	end
+	local dir = (hit - from).Unit
+	muzzleFlash(from, dir)
+	tracer(from + dir * 0.4, hit)
+	if d.pond then
+		if okFx then pcall(Fx.splash, hit, 0.5) pcall(Fx.ring, hit, 2.5) end
+		-- a moment later the fish bites and jumps out
+		task.delay(0.22, function()
+			if not (d.fish and d.fish.Parent) then return end
+			d.jumpFrom = d.fish:GetPivot().Position
+			d.jumpTo = hit
+			d.jumpT = os.clock()
+			d.landed = false
+		end)
+		popup(hit + Vector3.new(0, 2.5, 0), amount)
+	else
+		impact(hit, faceTo)
+		d.vel += 3.6
+		d.yawVel += rng:NextNumber(-3.5, 3.5)
+		flashRings(d)
+		popup(hit + faceTo * 0.5, amount)
+	end
+	if who == plr then shake = 1 end
+end)
+
+local function refresh(who)
+	if active(who) then startShooter(who) else stopShooter(who) end
+	local mill = millOf(who)
+	local d = mill and dummyOf(mill)
+	if d then setUp(d, active(who)) end
+end
+
+local function bind(who)
+	who:GetAttributeChangedSignal("OnTreadmill"):Connect(function() refresh(who) end)
+	for _, key in ipairs({ "TrainMult", "TrailTrain" }) do
+		who:GetAttributeChangedSignal(key):Connect(function()
+			local mill = millOf(who)
+			if mill then refreshInfo(mill) end
+		end)
+	end
+	who.CharacterRemoving:Connect(function() stopShooter(who) end)
+	who.CharacterAdded:Connect(function() task.delay(1, refresh, who) end)
+	refresh(who)
+end
+
+for _, who in ipairs(Players:GetPlayers()) do bind(who) end
+Players.PlayerAdded:Connect(bind)
+Players.PlayerRemoving:Connect(stopShooter)
+
+task.spawn(function()
+	local mills = millsFolder() or workspace:WaitForChild("GameWorld"):WaitForChild("Treadmills")
+	local function hook(mill)
+		dummyOf(mill)
+		refreshInfo(mill)
+		mill:GetAttributeChangedSignal("OwnerUserId"):Connect(function() refreshInfo(mill) end)
+		mill:GetAttributeChangedSignal("MillLevel"):Connect(function() refreshInfo(mill) end)
+		mill.ChildAdded:Connect(function(c)
+			if c.Name ~= "TargetDummy" then return end
+			dummies[mill] = nil
+			local d = dummyOf(mill)
+			if not d then return end
+			local owner = ownerOf(mill)
+			setUp(d, owner ~= nil and active(owner))
+			if workspace:GetServerTimeNow() - (tonumber(mill:GetAttribute("DummySwapAt")) or 0) < 2 then
+				d.liftVel = 9
+				local plat = c:FindFirstChild("Platform", true)
+				if plat then
+					local fx = fxPart(Vector3.new(1, 1, 1), CFrame.new(plat.Position + Vector3.new(0, 2, 0)), Color3.new(1, 1, 1), Enum.PartType.Ball)
+					fx.Transparency = 0.3
+					fade(fx, 0.35, { Size = Vector3.new(9, 9, 9) })
+				end
+			end
+			refreshInfo(mill)
+		end)
+	end
+	for _, m in ipairs(mills:GetChildren()) do hook(m) end
+	mills.ChildAdded:Connect(hook)
+	while true do
+		task.wait(1)
+		for _, m in ipairs(mills:GetChildren()) do
+			local owner = ownerOf(m)
+			local d = dummyOf(m)
+			if d then setUp(d, owner ~= nil and active(owner)) end
+			if owner and active(owner) and not shooters[owner] then startShooter(owner) end
+			refreshInfo(m)
+		end
+	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	dt = math.min(dt, 1 / 20)
+	for mill, d in pairs(dummies) do
+		if d.model.Parent then stepDummy(d, dt) else dummies[mill] = nil end
+	end
+end)
+
+local armedLocal = true
+local predictedAt = 0
+local predictedCF
+
+local function standCF(root, hum, pad, barPos, mill)
+	local face = Vector3.new(0, 0, 1)
+	local pens = workspace:FindFirstChild("GameWorld") and workspace.GameWorld:FindFirstChild("SpawnPens")
+	for _, p in ipairs(pens and pens:GetChildren() or {}) do
+		if p:GetAttribute("OwnerUserId") == plr.UserId then
+			local d = (barPos - p:GetBoundingBox().Position) * Vector3.new(1, 0, 1)
+			if d.Magnitude > 0.1 then
+				face = math.abs(d.X) > math.abs(d.Z) and Vector3.new(math.sign(d.X), 0, 0) or Vector3.new(0, 0, math.sign(d.Z))
+			end
+		end
+	end
+	local dummy = mill and mill:FindFirstChild("TargetDummy")
+	if dummy then
+		local d = (dummy:GetPivot().Position - barPos) * Vector3.new(1, 0, 1)
+		if d.Magnitude > 0.5 then face = d.Unit end
+	end
+	local y = pad.Position.Y + pad.Size.Y / 2 + hum.HipHeight + root.Size.Y / 2
+	local spot = Vector3.new(barPos.X, y, barPos.Z) - face * BAR_BEHIND
+	return CFrame.lookAt(spot, spot + face)
+end
+
+RunService.Heartbeat:Connect(function()
+	local ch = plr.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if not (root and hum) or hum.RigType ~= Enum.HumanoidRigType.R15 then return end
+	local mill = millOf(plr)
+	local pad = mill and mill:FindFirstChild("PullPad", true)
+	local model = mill and mill:FindFirstChild("PullBar")
+	local bar = model and model:FindFirstChild("Bar")
+	if not (pad and bar) then return end
+	local p = pad.CFrame:PointToObjectSpace(root.Position)
+	local flat = Vector2.new(p.X, p.Z).Magnitude
+	local inside = flat <= pad.Size.X / 2 and p.Y > -ENTRY_BELOW and p.Y <= ENTRY_ABOVE
+	if plr:GetAttribute("OnTreadmill") == true then
+		predicted = false
+		return
+	end
+	if predicted then
+		if os.clock() - predictedAt > 1.5 then
+			predicted = false
+			armedLocal = false
+			refresh(plr)
+			return
+		end
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = predictedCF
+		return
+	end
+	if not armedLocal then
+		if flat > pad.Size.X / 2 + 1 then armedLocal = true end
+		return
+	end
+	if inside and hum:GetState() ~= Enum.HumanoidStateType.Dead then
+		predicted = true
+		predictedAt = os.clock()
+		predictedCF = standCF(root, hum, pad, bar.Position, mill)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = predictedCF
+		refresh(plr)
+	end
+end)
+
+local hopUntil = 0
+plr:GetAttributeChangedSignal("OnTreadmill"):Connect(function()
+	if plr:GetAttribute("OnTreadmill") ~= true then
+		armedLocal = false
+		predicted = false
+		if os.clock() < hopUntil then
+			hopUntil = 0
+			task.spawn(function()
+				local ch = plr.Character
+				local root = ch and ch:FindFirstChild("HumanoidRootPart")
+				local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+				if not (root and hum) then return end
+				local t0 = os.clock()
+				while root.Anchored and os.clock() - t0 < 1 do task.wait() end
+				if not root.Anchored and hum.Health > 0 then
+					hum:ChangeState(Enum.HumanoidStateType.Jumping)
+				end
+			end)
+		end
+	end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	if plr:GetAttribute("OnTreadmill") == true then
+		hopUntil = os.clock() + 1.5
+		exitRemote:FireServer()
+	end
+end)

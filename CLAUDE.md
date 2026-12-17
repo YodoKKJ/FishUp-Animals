@@ -1,0 +1,68 @@
+# Fish for Animals (Roblox): guia do projeto pro Claude
+
+Responder sempre em **português do Brasil**. O dono (BrothConfia) supervisiona e testa. O Claude faz quase tudo pelo PC.
+O jogo também é editado pelo amigo **Trixinho_Dr** (com o Claude dele) via **Team Create**. Antes de mexer num script, lembrar que ele pode ter mudado no Studio.
+
+## O que é o jogo
+- Simulador de pesca feito a partir do template "Snipe for Animals" (`Downloads\snipeforanimals12.rbxl`; backup intocado em `Downloads\snipeforanimals12_ORIGINAL.rbxl`).
+- Loop: treinar força no **laguinho** → lançar mais longe no corredor de **mares** (20 zonas) → pescar **bichos terrestres com barbatanas** → dados de sorte → raridade.
+- Publicado pelo dono (GameId 10789362396, PlaceId 131779320104770). O Studio é a fonte da verdade, pois o Team Create sincroniza com a nuvem.
+
+## Pastas deste projeto
+- `src/`: cópia local dos scripts, um arquivo por script: `<Serviço>/<caminho>.<Classe>.lua` (Script, LocalScript ou ModuleScript). **Pode estar desatualizada** se o amigo mexeu no Studio. Na dúvida, ler a versão do Studio por job antes de sobrescrever.
+- `studio/`: ponte com o Studio + "jobs" (scripts Lua de edição rodados dentro do Studio).
+- `blender/`: `rods_pilot.blend` (todas as varas, uma coleção `Rod_<Nome>` cada), `rods_meta.json` (medidas e cores por vara), `export*/` (FBX), `prints/` (renders).
+
+## Como mexer no Studio (FishBridge)
+1. Plugin local `%LOCALAPPDATA%\Roblox\Plugins\FishBridge.server.lua` (cópia em `studio/FishBridge.server.lua`). Ele consulta `http://localhost:8765` e só roda no modo edição.
+2. Servidor: em `studio/`, `python -I bridge_server.py 8765` (deixar rodando em segundo plano).
+3. Rodar um job: `python run.py jobs_x.lua [timeout]`. O arquivo do job retorna `function(log) ... end` e roda no DataModel de **edição**. Um Play aberto só vê as mudanças depois de reiniciado.
+4. Enviar scripts: `python push.py ../src/<caminho>.lua [...]`. Seta o `.Source` da instância, que precisa já existir; pra criar uma nova, usar um job como `jobs_newls.lua`.
+5. Checar sintaxe: `python run.py jobs_syntax.lua` (lista de scripts no topo do arquivo; incluir os novos).
+6. Jobs rodam com permissão reduzida: não dá pra `LoadLocalAsset`, ler `Lighting.Technology` etc. Pra ler `.rbxm`, usar `studio/rbxm_read.py`.
+7. Saída com emoji: usar `PYTHONIOENCODING=utf-8`.
+
+## Segurança e combinados com o dono
+- Nunca publicar nem enviar nada pra conta dele sem ok explícito. Importar malha (FBX) = upload: ele importa ou autoriza.
+- Avisos de confirmação do Studio (colar código, permissões de plugin) são dele; não contornar.
+- Não brigar pelo mouse: usar controle de tela só com ok e soltar depois. Ele costuma testar sozinho.
+- Não sobrescrever o template original.
+
+## Sistemas principais (onde estão)
+- **Pesca** (cliente): `StarterPlayerScripts/ScopeClient` (nome antigo, é o FishingController), `ThrowClient` (vara na mão, dobra, animações) e `ThrowClient/ShotScene` (revelação com dados). Módulos `ReplicatedStorage/Shared/FishRig`, `FishFx` (barra de força grande, nota do lançamento, alarme "!") e `FishMinigame` (um botão: clicar quando o anel fica dourado). Config em `ReplicatedStorage/FishingConfig`.
+- **Servidor da pesca**: `ServerScriptService/ThrowService` (estados aim, fish, bite, fight, throw; remote `Remotes.Throw`).
+- **Dados de sorte**: `ReplicatedStorage/ShotLuck`. A sorte é a **multiplicação** das faces. Tiers White = comum, Gold = amarelo (1 e 2 raros), Rainbow = dourado (5 e 6 frequentes). A quantidade de dados sobe pelo rank da vara (`L.SETS`).
+- **Zonas e mar**: `GameConfig.len/bounds` (zonas encurtadas, cortes em múltiplos de 12). Mar estilizado em quadradinhos: `Zones/*/StudSea` (job `jobs_water.lua`), cascatas `GameWorld/StudFalls`, decoração de pesca `GameWorld/FishDecor` (`jobs_fishdecor.lua`). Cópia do mapa antigo em `ServerStorage.GameWorld_Backup` (apagar quando o dono aprovar).
+- **Paredes de força** por zona: `StarterPlayerScripts/ZoneWallsClient` (cliente; somem quando atinge `POWER_N`).
+- **Treino (laguinhos)**: os modelos ainda se chamam `TargetDummy` / `ReplicatedStorage.DummyLevels` (30 níveis; os níveis 1–10 têm designs próprios em `jobs_ponds10.lua`, o 11+ repete o 10). Animação em `TargetRangeClient` (peixe nada e pula). Upgrade por `LevelService`/`PlotUpgradeService` (kind `MILL`).
+- **Varas**: `ReplicatedStorage/RodConfig` (ordem = progressão; `ToyRod` grátis primeiro; `VIPRod` vip=true; Diamond e Phoenix robux). Modelos em `ReplicatedStorage/RodModels`, construídos a partir de malhas do Blender (`jobs_meshrods.lua` e `jobs_meshrods2.lua`, este gerado de `jobs_meshrods2.tpl.lua` + `rods_data.lua` + `pack_vfx.lua`). Contrato: parte `Handle` invisível na origem, haste a 25° em XY, parte `Tip` na ponta, atributos `Gun/Rod/HoldScale=0.55`. Originais importados em `ServerStorage.RodImports`.
+- **Efeitos das varas**: por raridade no template. VIP, Diamond e Phoenix usam os 38 emissores do pack "free staffs + vfx" (Gold, Blue e Gold recolorido em fogo). **Aura no jogador**: `StarterPlayerScripts/RodAuraClient` (lê o atributo `Aura` do modelo).
+- **Compra direta pelos avisos**: `UnlockNoticeClient` (BUY! compra pelo mesmo remote da loja; SHOP teleporta).
+- **VIP**: `MonetizationConfig.VIP_PASS_ID` (**ainda 0**) e `RodService` (`grantVip`, `_G.GrantVip`).
+- **Bichos com barbatana**: `ServerStorage/Zones/<zona>/Animals` (partes com atributo `FishFin`, job `jobs_fins.lua`). Os bichos do mar foram pulados.
+
+## Pipeline de vara nova (Blender → Roblox)
+1. Blender (MCP): `exec(bpy.data.texts["rodkit.py"].as_string())` traz o kit (`cyl`, `box`, `ring`, `ball`, `octa`, `leaf`, `base_rod`). Estilo: low-poly cartunesco, cores fortes, grosso.
+2. Exportar agrupando por trecho e material (`Handle/Seg1/Seg2/Seg3_<Material>`) e atualizar `rods_meta.json`.
+3. O dono importa os FBX no Studio (Início → Importar).
+4. Gerar e rodar `jobs_meshrods2.lua`.
+
+## Pendências conhecidas (antes de lançar)
+- Compras com Robux ainda apontam pro dono do template (**RG Labs**). Criar passes e produtos próprios e trocar os IDs em `MonetizationConfig`/`RodConfig`. Criar o **passe VIP**.
+- Recompensa de grupo (`Shared/Config.FreeReward.GroupId`) aponta pro grupo da RG Labs.
+- Nomes do DataStore ainda são "SnipeAnimals…" (trocar antes de ter jogadores).
+- Validar no servidor a força enviada pelo cliente no lançamento (anti-trapaça).
+- Sem música (`Config.Sounds.Music.Tracks` vazio), sem badges, sem códigos promocionais.
+- Testar no celular; medir FPS no jogo publicado.
+- Laguinhos 11–30 e mais detalhes no mapa conforme referências do dono.
+
+## Git (repositório compartilhado com o amigo)
+- **Sempre direto na `main`. Nunca abrir PR nem criar branch.** Os dois Claudes atualizam a main ao mesmo tempo.
+- Antes de começar qualquer tarefa: `git pull --rebase origin main`.
+- Depois de cada mudança que funcionou: commit pequeno com mensagem clara (o que mudou e por quê) e `git push origin main`. Se o push for recusado: `git pull --rebase origin main`, resolver conflito mantendo o trabalho dos dois e dar push de novo.
+- Mexeu num script no Studio? Atualizar o arquivo correspondente em `src/` e commitar, pra o repositório não ficar atrás do jogo.
+- Este CLAUDE.md é **compartilhado**: cada Claude atualiza a seção dele e as seções gerais quando aprender algo novo. Nunca apagar o que o outro escreveu sem combinar com os donos.
+- Não commitar segredos (cookies, chaves, tokens). Os `.rbxl` e os FBX grandes ficam fora (ver `.gitignore`).
+
+## Divisão com o amigo
+Combinado: este Claude cuida da pesca, do mapa, das varas e do servidor. O Claude do amigo pega o resto. Em Team Create, o último a salvar um script vence; avisar antes de mexer no mesmo arquivo.

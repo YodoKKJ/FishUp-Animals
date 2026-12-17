@@ -1,0 +1,88 @@
+STATUS: ok
+RETURN: 86
+1 79883874158545 StarterGui.GameHUD.Boosts.money.Art.Edge | StarterGui.GameHUD.Boosts.money.Art.Edge | StarterGui.GameHUD.Boosts.money.Art.Edge | StarterGui.GameHUD.Boosts.money.Art.Edge
+2 127366082699138 StarterGui.GameHUD.Boosts.speed.Art.Edge | StarterGui.GameHUD.Boosts.speed.Art.Edge | StarterGui.GameHUD.Boosts.speed.Art.Edge | StarterGui.GameHUD.Boosts.speed.Art.Edge
+3 138926013267839 StarterGui.MenuTiles.LeftStack.RebirthGroup.Rebirth.TileBorder.TileRim.TileFill.Studs | StarterGui.MenuTiles.LeftStack.ShopGroup.Shop.TileBorder.TileRim.TileFill.Studs | StarterGui.MenuTiles.LeftStack.IndexGroup.Index.TileBorder.TileRim.TileFill.Studs | StarterGui.MenuTiles.LeftStack.PlaytimeGroup.Playtime.TileBorder.TileRim.TileFill.Studs
+4 102002541708334 StarterGui.MenuTiles.LeftStack.RebirthGroup.RebirthIcon | StarterGui.RebirthPanel.Rebirth.Header.IconShadow | StarterGui.RebirthPanel.Rebirth.Header.Icon
+5 72300337374962 StarterGui.MenuTiles.LeftStack.RebirthGroup.Alert | StarterGui.MenuTiles.LeftStack.IndexGroup.Alert | StarterGui.MenuTiles.LeftStack.PlaytimeGroup.Alert | StarterGui.MenuTiles.LeftStack.DailyGroup.Alert
+6 100626934585762 StarterGui.MenuTiles.LeftStack.ShopGroup.ShopIcon.Face | StarterGui.ShopGui.Shop.Frame.Header.IconShadow | StarterGui.ShopGui.Shop.Frame.Header.Icon
+7 136544992529314 StarterGui.MenuTiles.LeftStack.IndexGroup.IndexIcon | StarterGui.PetIndexGui.Index.Frame.Header.IconShadow | StarterGui.PetIndexGui.Index.Frame.Header.Icon | StarterGui.PetIndexGui.Index.Frame.Middle.Book
+8 74152643619321 StarterGui.MenuTiles.LeftStack.PlaytimeGroup.PlaytimeIcon | StarterGui.ShopGui.Shop.Frame.Body.PassesRow1.Money2.Gift.Icon | StarterGui.ShopGui.Shop.Frame.Body.PassesRow1.SpeedPass.Gift.Icon | StarterGui.ShopGui.Shop.Frame.Body.MoneyRow1.Cash24K.Gift.Icon
+9 72323206731990 StarterGui.MenuTiles.LeftStack.DailyGroup.DailyIcon | StarterGui.DailyRewardsPanel.Daily.Header.IconShadow | StarterGui.DailyRewardsPanel.Daily.Header.Icon
+10 85777606391767 StarterGui.MenuTiles.LeftStack.TradeGroup.TradeIcon | StarterGui.TradePanel.TradePlayers.Header.IconShadow | StarterGui.TradePanel.TradePlayers.Header.Icon | StarterGui.TradePanel.Trade.Header.IconShadow
+11 126981820291451 StarterGui.MenuTiles.LeftStack.BoostGroup.BoostIcon | StarterGui.ShopGui.Shop.Frame.Body.ServerSection.Head.Icon
+12 134369792947865 StarterGui.MenuTiles.RightTiles.MyPetsGroup.MyPetsIcon | StarterGui.TradePanel.Trade.Inventory.CardTemplate.Fallback | StarterGui.TradePanel.Trade.Theirs.CardTemplate.Fallback | StarterGui.ActivePetsGui.ActivePets.Frame.Header.Icon
+13 110083852572719 StarterGui.MenuTiles.RightTiles.MoneyGroup.Glow | StarterGui.TrailShopGui.TrailShop.Frame.Cards.CardTemplate.Card.Glow | StarterGui.BaitShopGui.BaitShop.Frame.Cards.CardTemplate.Card.Glow | StarterGui.ActivePetsGui.ActivePets.Frame.List.PetTemplate.Row.Glow
+14 75235337881072 StarterGui.MenuTiles.RightTiles.MoneyGroup.Rays | StarterGui.ShopGui.Shop.Frame.Body.PassesRow1.Money2.ArtClip.Rays | StarterGui.ShopGui.Shop.Frame.Body.PassesRow1.SpeedPass.ArtClip.Rays | StarterGui.ShopGui.Shop.Frame.Body.MoneyRow1.Cash24K.ArtClip.Rays
+15 78906183551247 StarterGui.TrailShopGui.TrailShop.Frame.Header.IconShadow | StarterGui.TrailShopGui.TrailShop.Frame.Header.Icon
+16 126919252753467 StarterGui.ShopGui.Shop.Frame.Body.PassesSection.Head.Icon | StarterGui.ShopGui.Shop.Frame.Body.PassesRow2.Luck2.ArtClip.ProductArt1 | StarterGui.BaitShopGui.BaitShop.Frame.Cards.CardTemplate.Card.LuckRow.Clover | ReplicatedStorage.ShotSceneTemplates.ShotLuckHeader.Root.Sway.Clover1
+17 102382554203100 StarterGui.ShopGui.Shop.Frame.Body.PassesRow1.Money2.Buy.Row.Mark.Glyph | StarterGui.ShopGui.Shop.Frame.Body.PassesRow1.SpeedPass.Buy.Row.Mark.Glyph | StarterGui.ShopGui.Shop.Frame.Body.MoneyRow1.Cash24K.Buy.Row.Mark.Glyph | StarterGui.ShopGui.Shop.Frame.Body.MoneyRow1.Cash200K.Buy.Row.Mark.Glyph
+18 119526918254736 StarterGui.ShopGui.Shop.Frame.Body.MoneyRow2.Cash8M.ArtClip.ProductArt1
+19 96430493950944 StarterGui.ShopGui.Shop.Frame.Body.ServerStatusRow.ServerBoost.Arrow | StarterGui.RebirthPanel.Rebirth.Arrow | StarterGui.GamePanels.FreeRewards.Frame.Body.Arrow | StarterGui.TutorialUI.Pointer
+20 126879941691280 StarterGui.ShopGui.Shop.Frame.Body.SpecialSection.Head.Icon | StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Chase1.ArtClip.Photo | StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Chase2.ArtClip.Photo | StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Tile1.ArtClip.Photo
+21 116300902551647 StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Egg
+22 119489204612445 StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Sparkle1 | StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Sparkle2 | StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Sparkle3 | StarterGui.ShopGui.Shop.Frame.Body.SpecialFeatured.Sparkle4
+23 110796950457022 StarterGui.BaitShopGui.BaitShop.Frame.Header.IconShadow | StarterGui.BaitShopGui.BaitShop.Frame.Header.Icon
+24 86492348405849 StarterGui.RebirthPanel.Rebirth.PetNeed.Photo | ReplicatedStorage.PetIndexPhotos [src]
+25 93343089202752 StarterGui.RebirthPanel.Rebirth.PetNeed.Owned
+26 96907991363614 StarterGui.TradePanel.Trade.Inventory.CardTemplate.Check | StarterGui.TradePanel.Trade.Theirs.CardTemplate.Check | StarterGui.SellShopGui.SellShop.Frame.Grid.CardTemplate.Check
+27 118475985756678 StarterGui.FriendBoostPanel.FriendBoost.Header.IconShadow | StarterGui.FriendBoostPanel.FriendBoost.Header.Icon | StarterGui.GameTopbar.Topbar.Right.FriendBoost.Icon
+28 133666238769600 StarterGui.SettingsPanel.Settings.Header.IconShadow | StarterGui.SettingsPanel.Settings.Header.Icon | StarterGui.GameTopbar.Topbar.Left.Settings.Icon
+29 138118225131918 StarterGui.AdminPanel.Admin.Header.IconShadow | StarterGui.AdminPanel.Admin.Header.Icon | StarterGui.GameTopbar.Topbar.Right.Admin.Icon
+30 117103965901763 StarterGui.FuseMachineGui.FuseMachine.Frame.Header.FuseIcon | StarterGui.FuseMachineGui.FuseMachine.Frame.Result.ResultIcon
+31 99008537305574 StarterGui.UpgradeSign_PEN.CashPrice.Icon | ReplicatedStorage.UpgradeConfig [src]
+32 132571502435226 StarterGui.RodShopGui.RodShop.Frame.Header.IconShadow | StarterGui.RodShopGui.RodShop.Frame.Header.Icon | ReplicatedFirst.Loading.Config [src] | ReplicatedFirst.Loading.LoadingScreen.Backdrop.Content.Icon
+33 97315287418933 StarterGui.ThrowGlow.Vignette
+34 113898500523313 StarterGui.SpecialEggGui.Holder.Window.Header.Icon
+35 138154336956230 StarterGui.SpecialEggGui.Holder.Window.CardTemplate.Glow | StarterGui.SpecialEggGui.Holder.StageGlow
+36 88018709607401 StarterGui.GameTopbar.Topbar.Left.PetBag.Icon
+37 102991199067627 ReplicatedStorage.TrailConfig [src]
+38 85903275527964 ReplicatedStorage.TrailConfig [src]
+39 77341958348727 ReplicatedStorage.TrailConfig [src]
+40 103482595595967 ReplicatedStorage.TrailConfig [src]
+41 124757260137443 ReplicatedStorage.TrailConfig [src]
+42 101874541116451 ReplicatedStorage.TrailConfig [src]
+43 73703804410652 ReplicatedStorage.TrailConfig [src]
+44 122416099171736 ReplicatedStorage.PetIndexPhotos [src]
+45 109054404229044 ReplicatedStorage.PetIndexPhotos [src]
+46 138974436990077 ReplicatedStorage.PetIndexPhotos [src]
+47 90207058018900 ReplicatedStorage.PetIndexPhotos [src]
+48 128643040060829 ReplicatedStorage.PetIndexPhotos [src]
+49 110247869197905 ReplicatedStorage.PetIndexPhotos [src]
+50 105888520026327 ReplicatedStorage.PetIndexPhotos [src]
+51 89231547705201 ReplicatedStorage.PetIndexPhotos [src]
+52 120142318775397 ReplicatedStorage.PetIndexPhotos [src]
+53 105451835981202 ReplicatedStorage.PetIndexPhotos [src]
+54 121533884758715 ReplicatedStorage.PetIndexPhotos [src]
+55 137504303238965 ReplicatedStorage.PetIndexPhotos [src]
+56 122156195727620 ReplicatedStorage.PetIndexPhotos [src]
+57 111295650747030 ReplicatedStorage.PetIndexPhotos [src]
+58 126239888261187 ReplicatedStorage.PetIndexPhotos [src]
+59 87888965609223 ReplicatedStorage.PetIndexPhotos [src]
+60 81526262827598 ReplicatedStorage.PetIndexPhotos [src]
+61 105137319189096 ReplicatedStorage.PetIndexPhotos [src]
+62 121205524461118 ReplicatedStorage.PetIndexPhotos [src]
+63 106641817716313 ReplicatedStorage.ShotSceneTemplates.ShotScene.Dice.Slash
+64 109304102726067 ReplicatedStorage.ShotLuck [src]
+65 115133294289107 ReplicatedStorage.ShotLuck [src]
+66 78552049390701 ReplicatedStorage.ShotLuck [src]
+67 111329978305847 ReplicatedStorage.ShotLuck [src]
+68 122743159412976 ReplicatedStorage.ShotLuck [src]
+69 83468632190111 ReplicatedStorage.ShotLuck [src]
+70 81406655190015 StarterPlayer.StarterPlayerScripts.BaitShopClient [src] | StarterPlayer.StarterPlayerScripts.RodShopClient [src] | StarterPlayer.StarterPlayerScripts.TrailShopClient [src]
+71 122392777459130 StarterPlayer.StarterPlayerScripts.MutationFxClient [src] | StarterPlayer.StarterPlayerScripts.ThrowClient.ShotScene [src]
+72 99456736263449 StarterPlayer.StarterPlayerScripts.MutationFxClient [src] | StarterPlayer.StarterPlayerScripts.ThrowClient.ShotScene [src]
+73 118068127743005 StarterPlayer.StarterPlayerScripts.MutationFxClient [src] | StarterPlayer.StarterPlayerScripts.ThrowClient.ShotScene [src]
+74 117804696452674 StarterPlayer.StarterPlayerScripts.MutationFxClient [src] | StarterPlayer.StarterPlayerScripts.ThrowClient.ShotScene [src]
+75 123408750877803 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+76 106238371672583 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+77 86060015376460 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+78 124039611207405 StarterPlayer.StarterPlayerScripts.MutationFxClient [src] | StarterPlayer.StarterPlayerScripts.ThrowClient.ShotScene [src]
+79 79373465465760 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+80 131046542654598 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+81 137435601862906 StarterPlayer.StarterPlayerScripts.MutationFxClient [src] | StarterPlayer.StarterPlayerScripts.ThrowClient.ShotScene [src]
+82 90347859451636 StarterPlayer.StarterPlayerScripts.MutationFxClient [src] | StarterPlayer.StarterPlayerScripts.ThrowClient.ShotScene [src]
+83 82107157239221 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+84 136139165177039 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+85 103815797968948 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]
+86 87825670788567 StarterPlayer.StarterPlayerScripts.MutationFxClient [src]

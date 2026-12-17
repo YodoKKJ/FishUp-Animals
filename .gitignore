@@ -1,0 +1,22 @@
+# Roblox place files (the game lives in the cloud / Team Create)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+
+# Blender backups and exports (FBX can be regenerated from rods_pilot.blend)
+*.blend1
+blender/export/
+blender/export2/
+
+# FishBridge runtime files
+studio/queue/
+studio/results/
+studio/last_poll.txt
+studio/jobs_push.lua
+studio/jobs_cam.lua
+
+# Python / OS junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

@@ -1,0 +1,26 @@
+return {
+ Enabled = true,
+ UpdateSeconds = 1,
+ ClaimCooldown = 0.5,
+ UI = {
+  Title = "Playtime Rewards",
+  DefaultIcon = "rbxassetid://74152643619321",
+  SpeedIcon = "rbxassetid://127366082699138",
+  CoinsIcon = "rbxassetid://79883874158545",
+  Columns = 4,
+ },
+ Rewards = {
+  {Id="1", Minutes=2, Kind="Speed", Amount=150},
+  {Id="2", Minutes=5, Kind="Coins", Amount=500},
+  {Id="3", Minutes=10, Kind="Coins", Amount=2000},
+  {Id="4", Minutes=15, Kind="Coins", Amount=5000},
+  {Id="5", Minutes=20, Kind="Speed", Amount=2000},
+  {Id="6", Minutes=25, Kind="Speed", Amount=5000},
+  {Id="7", Minutes=30, Kind="Coins", Amount=20000},
+  {Id="8", Minutes=40, Kind="Speed", Amount=20000},
+  {Id="9", Minutes=50, Kind="Coins", Amount=60000},
+  {Id="10", Minutes=60, Kind="Coins", Amount=150000},
+  {Id="11", Minutes=90, Kind="Speed", Amount=150000},
+  {Id="12", Minutes=120, Kind="Coins", Amount=800000},
+ },
+}
