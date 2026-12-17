@@ -44,6 +44,13 @@ end
 
 local function apply(img)
 	if not (img:IsA("ImageLabel") or img:IsA("ImageButton")) then return end
+	-- the strength counter shows a 💪 (MenuTilesClient), no rod under it
+	if img.Name == "SpeedValueIcon" or img:FindFirstChild("Muscle") then
+		img.Image = ""
+		local old = img:FindFirstChild("FishIcon")
+		if old then old:Destroy() end
+		return
+	end
 	local id = tostring(img.Image):match("(%d+)")
 	if not (id and OLD[id]) then return end
 	local kind = OLD[id]

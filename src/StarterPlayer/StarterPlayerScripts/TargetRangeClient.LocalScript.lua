@@ -12,7 +12,7 @@ local shotRemote = remotes:WaitForChild("TargetShot")
 local U = require(RS:WaitForChild("UpgradeConfig"))
 local fmtShort = require(RS:WaitForChild("GameConfig")).fmtShort or tostring
 
-local FISH_ICON = "🐟"
+local FISH_ICON = "💪" -- training gives strength: same flexed arm as the strength counter
 local okFx, Fx = pcall(function() return require(RS:WaitForChild("Shared"):WaitForChild("FishFx")) end)
 local FONT = Enum.Font.FredokaOne
 
@@ -215,7 +215,8 @@ local function infoFor(mill)
 	icon.BackgroundTransparency = 1
 	icon.Text = FISH_ICON
 	icon.TextScaled = true
-	icon.Font = FONT
+	icon.Font = Enum.Font.SourceSans -- this font draws the emoji in colour (yellow), like the HUD
+	icon.TextColor3 = Color3.new(1, 1, 1)
 	icon.Size = UDim2.fromScale(0.95, 0.95)
 	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	icon.LayoutOrder = 2
@@ -563,7 +564,8 @@ local function popup(at, amount)
 	icon.BackgroundTransparency = 1
 	icon.Text = FISH_ICON
 	icon.TextScaled = true
-	icon.Font = FONT
+	icon.Font = Enum.Font.SourceSans -- this font draws the emoji in colour (yellow), like the HUD
+	icon.TextColor3 = Color3.new(1, 1, 1)
 	icon.Size = UDim2.fromScale(1, 1)
 	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	icon.LayoutOrder = 1
