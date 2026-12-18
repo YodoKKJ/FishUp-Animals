@@ -267,6 +267,7 @@ task.spawn(function()
 			local running = false
 			if plot.owner then
 				local mult = (_G.SpeedMult and _G.SpeedMult(plot.owner) or 1) * (_G.GlobalBoost and _G.GlobalBoost.value("speed") or 1) * (_G.RebirthMult and _G.RebirthMult(plot.owner) or 1) * (tonumber(plot.owner:GetAttribute("TrailTrain")) or 1) * math.max(1, tonumber(plot.owner:GetAttribute("IndexBonus")) or 1)
+					* (((tonumber(plot.owner:GetAttribute("TrainBoostEnds")) or 0) > workspace:GetServerTimeNow()) and math.max(1, tonumber(plot.owner:GetAttribute("TrainBoost")) or 1) or 1) -- bubble turbo
 				if plot.owner:GetAttribute("TrainMult") ~= mult then plot.owner:SetAttribute("TrainMult", mult) end
 				local root = rootOf(plot.owner)
 				if root then

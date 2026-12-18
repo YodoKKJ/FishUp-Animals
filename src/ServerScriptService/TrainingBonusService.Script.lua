@@ -43,16 +43,6 @@ local function hide(plr, s)
 	if plr.Parent then remote:FireClient(plr, { Action = "Hide" }) end
 end
 
--- what one bubble is worth: training reward x the bubble's multiplier x BonusReps (same boosts as the pond)
-local function amountFor(plr, mult)
-	local award = U.award(millLevel(plr))
-		* (_G.SpeedMult and _G.SpeedMult(plr) or 1)
-		* (_G.GlobalBoost and _G.GlobalBoost.value("speed") or 1)
-		* (tonumber(plr:GetAttribute("TrailTrain")) or 1)
-		* math.max(1, tonumber(plr:GetAttribute("IndexBonus")) or 1)
-	return math.max(1, math.floor(award * mult * C.BonusReps))
-end
-
 local function step(plr, t)
 	local s = states[plr]
 	if not training(plr) then
@@ -72,7 +62,7 @@ local function step(plr, t)
 	local mult = rng:NextNumber() < 0.4 and 3 or 2
 	s.offer = { id = Http:GenerateGUID(false), mult = mult, expires = t + C.Lifetime }
 	s.nextAt = t + C.Lifetime + rng:NextNumber(C.MinDelay, C.MaxDelay)
-	remote:FireClient(plr, { Action = "Show", Id = s.offer.id, Multiplier = mult, Expires = s.offer.expires, Amount = amountFor(plr, mult) })
+	remote:FireClient(plr, { Action = "Show", Id = s.offer.id, Multiplier = mult, Expires = s.offer.expires, Seconds = C.BoostSeconds or 5 })
 end
 
 remote.OnServerEvent:Connect(function(plr, id)
@@ -84,9 +74,13 @@ remote.OnServerEvent:Connect(function(plr, id)
 	local offer = s.offer
 	if not offer or offer.id ~= id or t > offer.expires then return end
 	s.offer = nil
-	local amount = amountFor(plr, offer.mult)
-	Training.add(plr, amount)
-	remote:FireClient(plr, { Action = "Claimed", Multiplier = offer.mult, Amount = amount })
+	-- turbo: training x2/x3 for a few seconds (PlotService multiplies the pond reward by TrainBoost)
+	local secs = C.BoostSeconds or 5
+	local active = (tonumber(plr:GetAttribute("TrainBoostEnds")) or 0) > t
+	local mult = math.max(offer.mult, active and (tonumber(plr:GetAttribute("TrainBoost")) or 1) or 1)
+	plr:SetAttribute("TrainBoost", mult)
+	plr:SetAttribute("TrainBoostEnds", t + secs)
+	remote:FireClient(plr, { Action = "Claimed", Multiplier = mult, Seconds = secs, Ends = t + secs })
 end)
 
 Players.PlayerRemoving:Connect(function(plr) states[plr] = nil end)

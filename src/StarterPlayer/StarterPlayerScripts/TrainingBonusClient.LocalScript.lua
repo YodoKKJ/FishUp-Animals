@@ -1,7 +1,6 @@
--- Training bonus bubbles: while you train at your pond, every few seconds a bubble pops up on the screen.
--- It shows exactly what it gives (+N strength, with the x2/x3 multiplier as a badge), a TAP! prompt and a
--- timer bar. Tap it before the bar runs out: it bursts and the strength flies to your strength counter.
--- (Server: TrainingBonusService sends Id, Multiplier, Expires, Amount.)
+-- Training turbo bubbles: while you train at your pond, every few seconds a bubble pops up on the screen
+-- ("x2 / x3 TRAINING, 5s"). Tap it before its bar runs out: you train x2/x3 faster for a few seconds, shown
+-- by the TURBO badge at the top of the screen. (Server: TrainingBonusService, PlotService applies TrainBoost.)
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -68,14 +67,6 @@ end
 
 local current -- { id, holder, parts..., born, expires, claimed }
 
-local function strengthCounter()
-	local ok, icon = pcall(function() return pg.MenuTiles.Stats.SpeedValueIcon end)
-	if ok and icon and icon:IsA("GuiObject") then
-		return icon.AbsolutePosition + icon.AbsoluteSize / 2
-	end
-	return Vector2.new(80, gui.AbsoluteSize.Y - 80)
-end
-
 local function build(d)
 	local mult = math.clamp(math.floor(tonumber(d.Multiplier) or 2), 2, 4)
 	local colours = STYLE[mult] or STYLE[2]
@@ -137,8 +128,9 @@ local function build(d)
 		icon.ScaleType = Enum.ScaleType.Fit
 		icon.Parent = bubble
 	end
-	local amount = "+" .. Cfg.fmtShort(tonumber(d.Amount) or 0)
-	text(bubble, amount, UDim2.fromOffset(130, 40), UDim2.fromOffset(68, 98), 34)
+	local amount = "x" .. mult
+	text(bubble, amount, UDim2.fromOffset(130, 40), UDim2.fromOffset(68, 92), 40)
+	text(bubble, "TRAINING", UDim2.fromOffset(120, 20), UDim2.fromOffset(68, 118), 17)
 
 	-- multiplier badge
 	local badge = Instance.new("Frame")
@@ -150,7 +142,7 @@ local function build(d)
 	corner(badge, UDim.new(0, 12))
 	stroke(badge, 3)
 	badge.Parent = holder
-	text(badge, "x" .. mult, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), 24)
+	text(badge, tostring(tonumber(d.Seconds) or 5) .. "s", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), 22)
 
 	local tap = text(holder, "TAP!", UDim2.fromOffset(120, 32), UDim2.fromOffset(85, 166), 28, Color3.fromRGB(255, 240, 110))
 
@@ -208,17 +200,76 @@ local function remove(c, how)
 				{ Position = UDim2.fromOffset(to.X, to.Y), BackgroundTransparency = 1, Size = UDim2.fromOffset(4, 4) }):Play()
 			task.delay(0.5, function() bit:Destroy() end)
 		end
-		-- the reward flies to the strength counter
-		local fly = text(gui, c.amount, UDim2.fromOffset(160, 44), UDim2.fromOffset(centre.X, centre.Y), 38, Color3.fromRGB(255, 240, 110))
-		local to = strengthCounter()
-		TweenService:Create(fly, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{ Position = UDim2.fromOffset(to.X, to.Y), TextSize = 22 }):Play()
-		task.delay(0.72, function() fly:Destroy() end)
+		-- "x3 TRAINING!" pops up and floats away
+		local fly = text(gui, c.amount .. " TRAINING!", UDim2.fromOffset(300, 50), UDim2.fromOffset(centre.X, centre.Y), 40, Color3.fromRGB(255, 240, 110))
+		TweenService:Create(fly, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = UDim2.fromOffset(centre.X, centre.Y - 90), TextTransparency = 1 }):Play()
+		task.delay(0.82, function() fly:Destroy() end)
 	else
 		TweenService:Create(c.scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
 	end
 	task.delay(0.8, function() c.holder:Destroy() end)
 end
+
+-- TURBO badge: "x3 TRAINING" with a bar that runs down while the boost lasts
+local turbo = Instance.new("Frame")
+turbo.Name = "Turbo"
+turbo.AnchorPoint = Vector2.new(0.5, 0)
+turbo.Position = UDim2.new(0.5, 0, 0, 70)
+turbo.Size = UDim2.fromOffset(260, 66)
+turbo.BackgroundColor3 = WHITE
+turbo.Visible = false
+corner(turbo, UDim.new(0, 18))
+stroke(turbo, 4)
+local turboGrad = Instance.new("UIGradient")
+turboGrad.Rotation = 90
+turboGrad.Parent = turbo
+local turboScale = Instance.new("UIScale")
+turboScale.Parent = turbo
+turbo.Parent = gui
+if (Cfg.STRENGTH_ICON or "") ~= "" then
+	local ti = Instance.new("ImageLabel")
+	ti.BackgroundTransparency = 1
+	ti.Position = UDim2.fromOffset(6, 4)
+	ti.Size = UDim2.fromOffset(52, 52)
+	ti.Image = Cfg.STRENGTH_ICON
+	ti.Parent = turbo
+end
+local turboText = text(turbo, "", UDim2.fromOffset(190, 36), UDim2.fromOffset(152, 26), 30)
+local turboTrack = Instance.new("Frame")
+turboTrack.Position = UDim2.fromOffset(62, 46)
+turboTrack.Size = UDim2.fromOffset(182, 9)
+turboTrack.BackgroundColor3 = INK
+turboTrack.BackgroundTransparency = 0.3
+corner(turboTrack)
+turboTrack.Parent = turbo
+local turboBar = Instance.new("Frame")
+turboBar.Size = UDim2.fromScale(1, 1)
+turboBar.BackgroundColor3 = WHITE
+corner(turboBar)
+turboBar.Parent = turboTrack
+local turboFrom, turboEnds = 0, 0
+
+local function startTurbo(mult, ends, secs)
+	mult = math.clamp(math.floor(tonumber(mult) or 2), 2, 4)
+	local colours = STYLE[mult] or STYLE[2]
+	turboGrad.Color = ColorSequence.new(colours[1], colours[2])
+	turboText.Text = "x" .. mult .. " TRAINING"
+	turboFrom = workspace:GetServerTimeNow()
+	turboEnds = tonumber(ends) or (turboFrom + (tonumber(secs) or 5))
+	turbo.Visible = true
+	turboScale.Scale = 1.3
+	TweenService:Create(turboScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+RunService.RenderStepped:Connect(function()
+	if not turbo.Visible then return end
+	local now = workspace:GetServerTimeNow()
+	local left = math.clamp((turboEnds - now) / math.max(0.1, turboEnds - turboFrom), 0, 1)
+	turboBar.Size = UDim2.fromScale(left, 1)
+	turbo.Rotation = math.sin(os.clock() * 10) * 1.5
+	if left <= 0 or plr:GetAttribute("OnTreadmill") ~= true then turbo.Visible = false end
+end)
 
 remote.OnClientEvent:Connect(function(d)
 	if type(d) ~= "table" then return end
@@ -233,6 +284,7 @@ remote.OnClientEvent:Connect(function(d)
 		end)
 	elseif d.Action == "Claimed" then
 		if current then remove(current, "burst") end
+		startTurbo(d.Multiplier, d.Ends, d.Seconds)
 		pcall(function() require(RS.Shared.Sfx).play("success") end)
 	elseif current then
 		remove(current)
