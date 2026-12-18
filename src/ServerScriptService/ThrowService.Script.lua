@@ -11,7 +11,7 @@ local Walkers = require(script.Parent:WaitForChild("Walkers"))
 local SCOPE = { HitRange = 16, ShotAge = 1, OutX = { 1426, 1574 } }
 local FishCfg = require(RS:WaitForChild("FishingConfig"))
 local Rods = require(RS:WaitForChild("RodConfig"))
-local FISH = { TIER_LUCK = 0.9, CATCH_FLIGHT = 0.7 }
+local FISH = { TIER_LUCK = 1.15, CATCH_FLIGHT = 0.7 }
 
 local remotes = RS:WaitForChild("Remotes")
 local remote = remotes:FindFirstChild("Throw")
@@ -24,6 +24,9 @@ end
 local RESULT_HOLD = ((require(RS:WaitForChild("Shared"):WaitForChild("Config")).ThrowResult or {}).MaxWait or 30) + 10
 
 local rng = Random.new()
+-- dock: where you can stand along the rail, and where a cast may land (open water only)
+local DOCK = { STAND_X = { 1426, 1574 }, LAND_X = { 1462, 1538 }, MIN_WALK = 0.55 }
+local spotX = {}
 local rollCatch
 local endCast
 local state = {}
@@ -191,7 +194,6 @@ local function zoneInfo(n)
 	local info = { n = n, top = top, bottom = bottom, y = 0, cross = {}, name = (Cfg.ZONE_LIST and Cfg.ZONE_LIST[n] and Cfg.ZONE_LIST[n].name) or ("Zone " .. n) }
 	for _, zf in ipairs(zones and zones:GetChildren() or {}) do
 		if tonumber(zf.Name:match("^Zone(%d+)_")) == n then
-			if zf:GetAttribute("GroundY") then info.y = zf:GetAttribute("GroundY") end
 			local c = zf:FindFirstChild("Crossings")
 			for _, m in ipairs(c and c:GetChildren() or {}) do
 				local z, y = m:GetAttribute("Z"), m:GetAttribute("GroundY")
@@ -260,9 +262,12 @@ local function startAim(plr, root, hum)
 	state[plr] = "aim"
 	plr:SetAttribute("Throwing", true)
 	local y = T.CENTER.Y + hum.HipHeight + root.Size.Y / 2
-	local spot = Vector3.new(T.CENTER.X, y, T.CENTER.Z)
+	-- fish from wherever you stepped onto the dock: keep your X, only step up to the rail
+	local standX = math.clamp(root.Position.X, DOCK.STAND_X[1], DOCK.STAND_X[2])
+	spotX[plr] = standX
+	local spot = Vector3.new(standX, y, T.CENTER.Z)
 	local from = Vector3.new(root.Position.X, y, root.Position.Z)
-	local walk = math.clamp((from - spot).Magnitude / T.WALK_SPEED, T.WALK_MIN, T.WALK_MAX)
+	local walk = math.clamp((from - spot).Magnitude / T.WALK_SPEED, DOCK.MIN_WALK, T.WALK_MAX)
 	local fromCF = CFrame.new(from) * root.CFrame.Rotation
 	local toCF = CFrame.lookAt(spot, spot + Vector3.new(0, 0, -1))
 	pcall(function() hum:UnequipTools() end)
@@ -328,7 +333,12 @@ local function throw(plr, hit)
 	local dist = (land - from).Magnitude
 	local bonus = food and tonumber(food.luck) or 1
 	local set = ShotLuck.diceFor(plr:GetAttribute("Rod"))
-	local faces, diceLuck = ShotLuck.roll(rng, set)
+	local faces, diceLuck
+	if hit.pre then
+		faces, diceLuck = hit.pre.faces, hit.pre.diceLuck -- rolled when the animal was hooked
+	else
+		faces, diceLuck = ShotLuck.roll(rng, set)
+	end
 	local pass = plr:GetAttribute("Pass_Luck2") == true and (T.LUCK_PASS or 2) or 1
 	local lucky = hit.castLuck or 1
 	local raw = diceLuck * bonus * pass * lucky
@@ -341,7 +351,11 @@ local function throw(plr, hit)
 	local tier, species = hit.tier, hit.species
 	if hit.fishing then
 		flight = FISH.CATCH_FLIGHT
-		tier, species = rollCatch(zone, luck)
+		if hit.pre and hit.pre.species then
+			tier, species = hit.pre.tier, hit.pre.species -- the one that was fought
+		else
+			tier, species = rollCatch(zone, luck)
+		end
 		if not species then
 			state[plr] = "aim"
 			remote:FireClient(plr, "escaped")
@@ -523,7 +537,10 @@ local function cast(plr, power)
 	local nearZ = T.LINE_Z - FishCfg.CAST_MIN_DIST
 	local z = nearZ + (math.min(maxZ, nearZ) - nearZ) * power
 	local zone = math.clamp(Cfg.zoneAt(z) or 1, 1, reach)
-	local land = Vector3.new(1500 + rng:NextNumber(-FishCfg.CAST_X_SPREAD, FishCfg.CAST_X_SPREAD), waterY(zone), z)
+	-- the bobber lands in front of where you stand (kept inside the open water)
+	local baseX = spotX[plr] or T.CENTER.X
+	local landX = math.clamp(baseX + rng:NextNumber(-FishCfg.CAST_X_SPREAD, FishCfg.CAST_X_SPREAD) * 0.5, DOCK.LAND_X[1], DOCK.LAND_X[2])
+	local land = Vector3.new(landX, waterY(zone), z)
 	local grade = FishCfg.zoneFor(power)
 	local token = {}
 	-- timing: flight, quiet wait, 1-5 nibbles, then the bite
@@ -577,7 +594,17 @@ local function hook(plr)
 	local c = casting[plr]
 	if not c or state[plr] ~= "bite" then return end
 	state[plr] = "fight"
-	local mg = FishCfg.minigameFor(c.zone, Cfg.ZONES, rodIndex(plr))
+	-- the animal on the hook is decided now (same dice and luck the catch used to roll after the fight),
+	-- so the fight can be as long as its rarity: rarer animal = more hits
+	local set = ShotLuck.diceFor(plr:GetAttribute("Rod"))
+	local faces, diceLuck = ShotLuck.roll(rng, set)
+	local food = Foods.byId(plr:GetAttribute("Food") or "")
+	local bonus = food and tonumber(food.luck) or 1
+	local pass = plr:GetAttribute("Pass_Luck2") == true and (T.LUCK_PASS or 2) or 1
+	local lucky = c.grade and c.grade.luck or 1
+	local tier, species = rollCatch(c.zone, ShotLuck.zoneLuck(diceLuck * bonus * pass * lucky, c.zone))
+	c.pre = { faces = faces, diceLuck = diceLuck, tier = tier, species = species }
+	local mg = FishCfg.minigameFor(c.zone, Cfg.ZONES, rodIndex(plr), species and tier or nil)
 	c.fightAt = os.clock()
 	c.keys = mg.keys
 	c.window = mg.window
@@ -608,7 +635,7 @@ local function landed(plr, ok)
 	readyAt[plr] = 0
 	throw(plr, {
 		zone = c.zone, x = c.land.X, z = c.land.Z, y = c.land.Y, fishing = true,
-		castLuck = c.grade and c.grade.luck or 1, castGrade = c.grade and c.grade.name or nil,
+		castLuck = c.grade and c.grade.luck or 1, castGrade = c.grade and c.grade.name or nil, pre = c.pre,
 	})
 end
 
@@ -668,6 +695,7 @@ Players.PlayerRemoving:Connect(function(plr)
 	scoped[plr] = nil
 	lastScope[plr] = nil
 	scopeQueued[plr] = nil
+	spotX[plr] = nil
 	stopFocus(plr)
 end)
 local function hookCharacter(plr)

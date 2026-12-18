@@ -7,7 +7,8 @@ L.STRENGTH_PER_LEVEL = 4
 
 function L.totalFor(level)
 	level = math.clamp(math.floor(tonumber(level) or 1), 1, L.MAX_LEVEL)
-	return math.floor(L.XP_BASE * (level - 1) ^ L.XP_POWER + 0.5)
+	-- always an even number (level and zone requirements never end in an odd digit)
+	return 2 * math.floor(L.XP_BASE * (level - 1) ^ L.XP_POWER / 2 + 0.5)
 end
 
 function L.levelFor(xp)
