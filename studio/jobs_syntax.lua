@@ -1,5 +1,9 @@
 return function(log)
 	local list = {
+		game.ReplicatedStorage.Tutorial.Config,
+		game.StarterPlayer.StarterPlayerScripts.SignUpgradeClient,
+		game.StarterPlayer.StarterPlayerScripts.MenuHotbarVisibilityClient,
+		game.StarterPlayer.StarterPlayerScripts.MenuTilesClient,
 		game.ServerScriptService.ThrowService,
 		game.StarterPlayer.StarterPlayerScripts.ScopeClient,
 		game.StarterPlayer.StarterPlayerScripts.ThrowClient,

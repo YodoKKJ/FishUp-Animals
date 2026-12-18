@@ -13,6 +13,25 @@ local U = require(RS:WaitForChild("UpgradeConfig"))
 local fmtShort = require(RS:WaitForChild("GameConfig")).fmtShort or tostring
 
 local FISH_ICON = "💪" -- training gives strength: same flexed arm as the strength counter
+local STRENGTH_PIC = require(RS:WaitForChild("GameConfig")).STRENGTH_ICON or ""
+
+-- the strength icon: the uploaded picture when GameConfig.STRENGTH_ICON is set, otherwise the emoji
+local function strengthIcon()
+	if STRENGTH_PIC ~= "" then
+		local img = Instance.new("ImageLabel")
+		img.BackgroundTransparency = 1
+		img.Image = STRENGTH_PIC
+		img.ScaleType = Enum.ScaleType.Fit
+		return img
+	end
+	local icon = Instance.new("TextLabel")
+	icon.BackgroundTransparency = 1
+	icon.Text = FISH_ICON
+	icon.TextScaled = true
+	icon.Font = Enum.Font.SourceSans -- this font draws the emoji in colour (yellow), like the HUD
+	icon.TextColor3 = Color3.new(1, 1, 1)
+	return icon
+end
 local okFx, Fx = pcall(function() return require(RS:WaitForChild("Shared"):WaitForChild("FishFx")) end)
 local FONT = Enum.Font.FredokaOne
 
@@ -210,13 +229,8 @@ local function infoFor(mill)
 		return t
 	end
 	label("Amount", "+1", Color3.fromRGB(255, 92, 70), 1)
-	local icon = Instance.new("TextLabel")
+	local icon = strengthIcon()
 	icon.Name = "Icon"
-	icon.BackgroundTransparency = 1
-	icon.Text = FISH_ICON
-	icon.TextScaled = true
-	icon.Font = Enum.Font.SourceSans -- this font draws the emoji in colour (yellow), like the HUD
-	icon.TextColor3 = Color3.new(1, 1, 1)
 	icon.Size = UDim2.fromScale(0.95, 0.95)
 	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	icon.LayoutOrder = 2
@@ -357,33 +371,150 @@ local function jointPos(j)
 	return j.Attachment0 and j.Attachment0.WorldPosition
 end
 
+-- Training = fishing at your own pond, on a loop that does not depend on how often points come in:
+-- pull the rod back over the shoulder, cast, the bobber flies out and lands, then reel with the left
+-- hand while the line sits in the water; every point the server gives makes the rod tip tug.
+local CYCLE = 2.6
+local WIND_END, CAST_END, SETTLE_END = 0.5, 0.68, 1.05
+local RELEASE = 0.6 -- the bobber leaves the tip
+local FLIGHT = 0.4 -- seconds in the air
+local REEL_IN = 0.35 -- last seconds of the loop: bobber comes back to the tip
+
+local POSES = {
+	-- rod up in front, pointing at the water; left hand on the reel
+	hold = {
+		UpperTorso = { -4, -6, 0 }, Head = { -8, 0, 0 },
+		RightUpperArm = { 34, 0, 10 }, RightLowerArm = { 52, 0, 0 }, RightHand = { -4, 0, 0 },
+		LeftUpperArm = { 46, -34, 0 }, LeftLowerArm = { 58, 0, 0 }, LeftHand = { -10, 0, 0 },
+	},
+	-- rod tip behind the head, body turned back a little
+	wind = {
+		UpperTorso = { 6, -24, 0 }, Head = { -2, 10, 0 },
+		RightUpperArm = { 152, 0, 4 }, RightLowerArm = { 24, 0, 0 }, RightHand = { 12, 0, 0 },
+		LeftUpperArm = { 58, -18, 0 }, LeftLowerArm = { 44, 0, 0 }, LeftHand = { -6, 0, 0 },
+	},
+	-- follow-through: arm out long, body leaning into the cast
+	cast = {
+		UpperTorso = { -10, 14, 0 }, Head = { -10, -4, 0 },
+		RightUpperArm = { 64, 0, 8 }, RightLowerArm = { 10, 0, 0 }, RightHand = { -12, 0, 0 },
+		LeftUpperArm = { 26, -8, 0 }, LeftLowerArm = { 46, 0, 0 }, LeftHand = { -8, 0, 0 },
+	},
+}
+
+local function smooth(k)
+	k = math.clamp(k, 0, 1)
+	return k * k * (3 - 2 * k)
+end
+
 local function rot(pitch, yaw, roll)
 	return CFrame.Angles(0, math.rad(yaw or 0), 0) * CFrame.Angles(math.rad(pitch or 0), 0, math.rad(roll or 0))
 end
 
--- fishing cast cycle: e = seconds since the last cast (big number = just holding the rod)
--- hold: rod up in front; 0..0.14 wind up over the shoulder; 0.14..0.26 snap forward; then settle back
-local function castPose(e, ay)
-	local wind, snap = 0, 0
-	if e < 0.14 then
-		wind = e / 0.14
-	elseif e < 0.26 then
-		local k = (e - 0.14) / 0.12
-		wind, snap = 1 - k, k
-	elseif e < 0.7 then
-		snap = 1 - (e - 0.26) / 0.44
-		snap = snap * snap
+-- t = seconds into the loop, ay = yaw toward the pond, tug = 0..1 recent point, now = clock
+local function trainPose(t, ay, tug, now)
+	local from, to, k
+	if t < WIND_END then
+		from, to, k = POSES.hold, POSES.wind, smooth(t / WIND_END)
+	elseif t < CAST_END then
+		local e = (t - WIND_END) / (CAST_END - WIND_END)
+		from, to, k = POSES.wind, POSES.cast, 1 - (1 - e) * (1 - e) -- fast out of the wind-up
+	elseif t < SETTLE_END then
+		from, to, k = POSES.cast, POSES.hold, smooth((t - CAST_END) / (SETTLE_END - CAST_END))
+	else
+		from, to, k = POSES.hold, POSES.hold, 0
 	end
-	return {
-		UpperTorso = rot(8 * wind - 10 * snap, -6 - 20 * wind + 12 * snap, 0),
-		Head = rot(-4 - 4 * wind + 6 * snap, 6 + ay * 0.4, 0),
-		RightUpperArm = rot(26 + 130 * wind - 10 * snap, ay * 0.5, 8 - 8 * wind),
-		RightLowerArm = rot(76 - 45 * wind - 50 * snap, 0, 0),
-		RightHand = rot(-12 + 10 * wind - 10 * snap, 0, 0),
-		LeftUpperArm = rot(32 + 45 * wind + 8 * snap, -14, 0),
-		LeftLowerArm = rot(62 - 20 * wind, 0, 0),
-		LeftHand = rot(-8, 0, 0),
-	}
+	-- reeling: left hand turns the crank, only while the line is in the water
+	local reel = (t > SETTLE_END and t < CYCLE - 0.15) and 1 or 0
+	local spin = now * 9
+	local out = {}
+	for name, a in pairs(from) do
+		local b = to[name]
+		local p = a[1] + (b[1] - a[1]) * k
+		local y = a[2] + (b[2] - a[2]) * k
+		local r = a[3] + (b[3] - a[3]) * k
+		if name == "RightUpperArm" then
+			y += ay * 0.6
+		elseif name == "Head" then
+			y += ay * 0.4
+		elseif name == "UpperTorso" then
+			y += ay * 0.2
+		elseif name == "RightHand" then
+			p += -16 * tug + 1.5 * math.sin(now * 3)
+		elseif name == "RightLowerArm" then
+			p += -6 * tug
+		elseif name == "LeftUpperArm" then
+			p += reel * 6 * math.sin(spin)
+		elseif name == "LeftLowerArm" then
+			p += reel * 12 * math.cos(spin)
+		end
+		out[name] = rot(p, y, r)
+	end
+	return out
+end
+
+-- bobber + fishing line (local effect, one per player that is training)
+local function makeBobber(tip)
+	local m = Instance.new("Model")
+	m.Name = "TrainBobber"
+	local function ball(name, size, colour, off)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.new(size, size, size)
+		p.Color = colour
+		p.Material = Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Transparency = 1
+		p:SetAttribute("Off", off)
+		p.Parent = m
+		return p
+	end
+	local top = ball("Top", 0.46, Color3.fromRGB(235, 45, 45), Vector3.new(0, 0.07, 0))
+	ball("Bottom", 0.44, Color3.fromRGB(245, 245, 245), Vector3.new(0, -0.07, 0))
+	m.PrimaryPart = top
+	local att = Instance.new("Attachment")
+	att.Position = Vector3.new(0, 0.2, 0)
+	att.Parent = top
+	local line
+	if tip then
+		line = Instance.new("Beam")
+		line.Attachment0 = tip
+		line.Attachment1 = att
+		line.Width0, line.Width1 = 0.05, 0.05
+		line.FaceCamera = true
+		line.Segments = 1
+		line.Color = ColorSequence.new(Color3.fromRGB(250, 250, 250))
+		line.Transparency = NumberSequence.new(0.1)
+		line.LightInfluence = 0
+		line.Enabled = false
+		line.Parent = top
+	end
+	m.Parent = workspace
+	return { model = m, parts = m:GetChildren(), line = line, shown = false }
+end
+
+local function placeBobber(b, pos, show)
+	if show ~= b.shown then
+		b.shown = show
+		for _, p in ipairs(b.parts) do p.Transparency = show and 0 or 1 end
+		if b.line then b.line.Enabled = show end
+	end
+	if show then
+		for _, p in ipairs(b.parts) do p.CFrame = CFrame.new(pos + p:GetAttribute("Off")) end
+	end
+end
+
+local function pondSpot(d)
+	if d.pond then
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0.6, 2.2)
+		return d.centre + Vector3.new(math.cos(a) * r, 0.05, math.sin(a) * r)
+	end
+	local bull = d.body:FindFirstChild("Bullseye")
+	return bull and bull.Position or d.rest.Position + Vector3.new(0, 5, 0)
 end
 
 local function startShooter(who)
@@ -397,8 +528,12 @@ local function startShooter(who)
 		return
 	end
 	if s and s.gun then s.gun:Destroy() end
+	if s and s.bob then s.bob.model:Destroy() end
 	local gun, tip = buildGun(ch, who)
-	shooters[who] = { ch = ch, motors = motorsOf(ch), weight = 0, recoil = 0, gun = gun, tip = tip, leaving = false }
+	shooters[who] = {
+		ch = ch, motors = motorsOf(ch), weight = 0, recoil = 0, gun = gun, tip = tip, leaving = false,
+		t0 = os.clock(), lastT = 0, bob = makeBobber(tip),
+	}
 end
 
 local function stopShooter(who)
@@ -406,25 +541,76 @@ local function stopShooter(who)
 	if s then s.leaving = true end
 end
 
+local function dropShooter(who, s)
+	if s.gun then s.gun:Destroy() end
+	if s.bob then s.bob.model:Destroy() end
+	shooters[who] = nil
+end
+
+local function tipPos(s)
+	if s.tip and s.tip.Parent then return s.tip.WorldPosition end
+	local root = s.ch:FindFirstChild("HumanoidRootPart")
+	return root and root.Position + Vector3.new(0, 2, 0) or Vector3.zero
+end
+
+local function stepBobber(who, s, t)
+	local mill = millOf(who)
+	local d = mill and dummyOf(mill)
+	if not d then placeBobber(s.bob, Vector3.zero, false) return end
+	-- the bobber leaves the tip at RELEASE
+	if s.lastT < RELEASE and t >= RELEASE then
+		s.target = pondSpot(d)
+		s.landed = false
+	end
+	if t < s.lastT then s.target = nil end -- new loop: line is back in
+	s.lastT = t
+	if not s.target or t < RELEASE then
+		placeBobber(s.bob, Vector3.zero, false)
+		return
+	end
+	local tip = tipPos(s)
+	local e = t - RELEASE
+	local pos
+	if e < FLIGHT then
+		local k = e / FLIGHT
+		pos = tip:Lerp(s.target, k) + Vector3.new(0, 3 * 4 * k * (1 - k), 0)
+	elseif t > CYCLE - REEL_IN then
+		local k = smooth((t - (CYCLE - REEL_IN)) / REEL_IN)
+		pos = s.target:Lerp(tip, k) + Vector3.new(0, 1.2 * math.sin(k * math.pi), 0)
+	else
+		if not s.landed then
+			s.landed = true
+			if okFx then pcall(Fx.splash, s.target, 0.5) pcall(Fx.ring, s.target, 2.5) end
+			if d.pond and d.fish and d.fish.Parent and os.clock() - d.jumpT > JUMP then
+				d.jumpFrom = d.fish:GetPivot().Position
+				d.jumpTo = s.target
+				d.jumpT = os.clock()
+				d.landed = false
+			end
+		end
+		-- floats and dips a little when a point comes in
+		pos = s.target + Vector3.new(0, 0.06 * math.sin(os.clock() * 4) - 0.25 * s.recoil, 0)
+	end
+	s.bobPos = pos
+	placeBobber(s.bob, pos, true)
+end
+
 RunService.PreSimulation:Connect(function(dt)
 	for who, s in pairs(shooters) do
 		if not s.ch.Parent then
-			if s.gun then s.gun:Destroy() end
-			shooters[who] = nil
+			dropShooter(who, s)
 			continue
 		end
 		s.weight = math.clamp(s.weight + (s.leaving and -dt / 0.18 or dt / 0.15), 0, 1)
-		s.recoil = math.max(0, s.recoil - dt * 9)
+		s.recoil = math.max(0, s.recoil - dt * 5)
 		if s.leaving and s.weight <= 0 then
-			if s.gun then s.gun:Destroy() end
-			shooters[who] = nil
+			dropShooter(who, s)
 			continue
 		end
 		local w = s.weight * s.weight * (3 - 2 * s.weight)
-		local r = s.recoil * s.recoil
 		local ra = s.motors.RightUpperArm
 		if not (ra and ra.Parent) then s.motors = motorsOf(s.ch) end
-		local ap, ay = 0, 6
+		local ay = 6
 		do
 			local root = s.ch:FindFirstChild("HumanoidRootPart")
 			local sh = s.motors.RightUpperArm
@@ -436,15 +622,19 @@ RunService.PreSimulation:Connect(function(dt)
 				local target = d.rest.Position + (bull.Position - d.body:GetPivot().Position)
 				if d.up then target = bull.Position end
 				local dir = root.CFrame:VectorToObjectSpace(target - from)
-				ap = math.clamp(math.deg(math.atan2(dir.Y, math.sqrt(dir.X * dir.X + dir.Z * dir.Z))), -45, 45)
 				ay = math.clamp(math.deg(math.atan2(-dir.X, -dir.Z)), -60, 60)
 			end
-			s.ap = s.ap and s.ap + (ap - s.ap) * math.min(1, dt * 8) or ap
 			s.ay = s.ay and s.ay + (ay - s.ay) * math.min(1, dt * 8) or ay
 		end
-		for name, cf in pairs(castPose(os.clock() - (s.castAt or -10), s.ay)) do
+		local now = os.clock()
+		local t = (now - s.t0) % CYCLE
+		local tug = s.recoil * s.recoil
+		for name, cf in pairs(trainPose(t, s.ay, tug, now)) do
 			local m = s.motors[name]
 			if m and m.Parent then m.Transform = m.Transform:Lerp(cf, w) end
+		end
+		if s.bob then
+			if s.leaving then placeBobber(s.bob, Vector3.zero, false) else stepBobber(who, s, t) end
 		end
 	end
 end)
@@ -470,35 +660,6 @@ local function fade(p, time, goal)
 	goal.Transparency = 1
 	TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
 	Debris:AddItem(p, time + 0.05)
-end
-
-local function muzzleFlash(at, dir)
-	-- cast whoosh at the rod tip
-	local ring = fxPart(Vector3.new(0.06, 0.5, 0.5), CFrame.lookAt(at, at + dir) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(230, 245, 255), Enum.PartType.Cylinder)
-	ring.Transparency = 0.4
-	fade(ring, 0.25, { Size = Vector3.new(0.03, 2.4, 2.4) })
-end
-
-local function tracer(from, to)
-	-- fishing line flicks out to the dummy with a bobber on the end
-	local d = to - from
-	local len = d.Magnitude
-	if len < 0.5 then return end
-	local mid = from + d / 2 + Vector3.new(0, math.min(2.5, len * 0.12), 0)
-	for i, seg in ipairs({ { from, mid }, { mid, to } }) do
-		local a, b = seg[1], seg[2]
-		local l = (b - a).Magnitude
-		local line = fxPart(Vector3.new(0.05, 0.05, l), CFrame.lookAt((a + b) / 2, b), Color3.fromRGB(250, 250, 250))
-		line.Material = Enum.Material.SmoothPlastic
-		line.Transparency = 0.1
-		fade(line, 0.35)
-	end
-	local bob = fxPart(Vector3.new(0.5, 0.5, 0.5), CFrame.new(to), Color3.fromRGB(235, 45, 45), Enum.PartType.Ball)
-	bob.Material = Enum.Material.SmoothPlastic
-	local bottom = fxPart(Vector3.new(0.48, 0.48, 0.48), CFrame.new(to - Vector3.new(0, 0.14, 0)), Color3.fromRGB(245, 245, 245), Enum.PartType.Ball)
-	bottom.Material = Enum.Material.SmoothPlastic
-	fade(bob, 0.4)
-	fade(bottom, 0.4)
 end
 
 local function impact(at, towards)
@@ -560,12 +721,7 @@ local function popup(at, amount)
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	list.Padding = UDim.new(0.03, 0)
 	list.Parent = row
-	local icon = Instance.new("TextLabel")
-	icon.BackgroundTransparency = 1
-	icon.Text = FISH_ICON
-	icon.TextScaled = true
-	icon.Font = Enum.Font.SourceSans -- this font draws the emoji in colour (yellow), like the HUD
-	icon.TextColor3 = Color3.new(1, 1, 1)
+	local icon = strengthIcon()
 	icon.Size = UDim2.fromScale(1, 1)
 	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	icon.LayoutOrder = 1
@@ -589,7 +745,7 @@ local function popup(at, amount)
 		local info = TweenInfo.new(0.35)
 		TweenService:Create(t, info, { TextTransparency = 1 }):Play()
 		TweenService:Create(stroke, info, { Transparency = 1 }):Play()
-		TweenService:Create(icon, info, { TextTransparency = 1 }):Play()
+		TweenService:Create(icon, info, icon:IsA("ImageLabel") and { ImageTransparency = 1 } or { TextTransparency = 1 }):Play()
 	end)
 	Debris:AddItem(holder, 0.9)
 end
@@ -608,52 +764,23 @@ shotRemote.OnClientEvent:Connect(function(who, amount, mill)
 	local d = dummyOf(mill)
 	if not d then return end
 	local s = shooters[who]
+	if s then s.recoil = 1 end
+	if d.pond then
+		-- a point: the rod tugs, the bobber dips with a little ripple and the number pops out of it
+		local at = s and s.bobPos or (d.centre + Vector3.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5)))
+		if okFx then pcall(Fx.ring, at, 1.4) end
+		popup(at + Vector3.new(0, 2.2, 0), amount)
+		return
+	end
 	local bull = d.body:FindFirstChild("Bullseye")
 	local hit = bull and bull.Position or d.rest.Position + Vector3.new(0, 5, 0)
 	local faceTo = d.rest.LookVector
-	local right = d.rest.RightVector
-	if d.pond then
-		-- the bobber lands somewhere in the water
-		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0.4, 2.2)
-		hit = d.centre + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-		faceTo = Vector3.yAxis
-	else
-		hit += right * rng:NextNumber(-0.45, 0.45) + Vector3.yAxis * rng:NextNumber(-0.45, 0.45) + faceTo * 0.1
-	end
-	local from
-	if s then s.castAt = os.clock() end
-	-- the bobber leaves when the rod snaps forward
-	task.wait(0.2)
-	if not (d.model.Parent) then return end
-	if s and s.tip and s.tip.Parent then
-		from = s.tip.WorldPosition
-		s.recoil = 1
-	else
-		local root = who.Character and who.Character:FindFirstChild("HumanoidRootPart")
-		from = root and (root.Position + Vector3.new(0, 1.2, 0) - faceTo * 2) or hit + faceTo * 10
-	end
-	local dir = (hit - from).Unit
-	muzzleFlash(from, dir)
-	tracer(from + dir * 0.4, hit)
-	if d.pond then
-		if okFx then pcall(Fx.splash, hit, 0.5) pcall(Fx.ring, hit, 2.5) end
-		-- a moment later the fish bites and jumps out
-		task.delay(0.22, function()
-			if not (d.fish and d.fish.Parent) then return end
-			d.jumpFrom = d.fish:GetPivot().Position
-			d.jumpTo = hit
-			d.jumpT = os.clock()
-			d.landed = false
-		end)
-		popup(hit + Vector3.new(0, 2.5, 0), amount)
-	else
-		impact(hit, faceTo)
-		d.vel += 3.6
-		d.yawVel += rng:NextNumber(-3.5, 3.5)
-		flashRings(d)
-		popup(hit + faceTo * 0.5, amount)
-	end
-	if who == plr then shake = 1 end
+	hit += d.rest.RightVector * rng:NextNumber(-0.45, 0.45) + Vector3.yAxis * rng:NextNumber(-0.45, 0.45) + faceTo * 0.1
+	impact(hit, faceTo)
+	d.vel += 3.6
+	d.yawVel += rng:NextNumber(-3.5, 3.5)
+	flashRings(d)
+	popup(hit + faceTo * 0.5, amount)
 end)
 
 local function refresh(who)

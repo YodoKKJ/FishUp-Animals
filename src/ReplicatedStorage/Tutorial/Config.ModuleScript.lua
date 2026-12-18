@@ -17,8 +17,6 @@ return {
 			Title = ("%s with more dice make big animals easier to reel in"):format(Y:format("Rods")) },
 		{ Id = "info_index", Info = true, Tile = { "LeftStack", "IndexGroup" },
 			Title = ("Catch every animal in the %s for rewards"):format(Y:format("Index")) },
-		{ Id = "info_rebirth", Info = true, Tile = { "LeftStack", "RebirthGroup" },
-			Title = ("%s to earn more money"):format(Y:format("Rebirth")) },
 		{ Id = "info_daily", Info = true, Tile = { "LeftStack", "DailyGroup" },
 			Title = ("Claim free %s and %s rewards"):format(Y:format("Daily"), Y:format("Playtime")) },
 		{ Id = "done", Title = ("%s Cast farther to catch rarer animals!"):format(G:format("You're ready!")), Info = true, Auto = 6 },

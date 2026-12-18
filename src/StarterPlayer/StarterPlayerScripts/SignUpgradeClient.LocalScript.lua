@@ -179,8 +179,16 @@ task.spawn(function()
     end
 end)
 
+-- a light band sweeps across the sign every few seconds (SignShine frame made by jobs_signs.lua)
+local SWEEP, EVERY = 1.1, 3.2
 RunService.Heartbeat:Connect(function()
     local t = os.clock()
+    local k = (t % EVERY) / SWEEP
+    for _, f in pairs(faces) do
+        local shine = f.gui.Enabled and f.gui:FindFirstChild("SignShine")
+        local sweep = shine and shine:FindFirstChild("Sweep")
+        if sweep then sweep.Offset = Vector2.new(k <= 1 and (-1 + 2 * k) or 1, 0) end
+    end
     for _, s in pairs(signs) do
         if s.alert.Enabled then
             s.img.Position = UDim2.fromScale(0, -math.abs(math.sin(t * 4)) * 0.25)

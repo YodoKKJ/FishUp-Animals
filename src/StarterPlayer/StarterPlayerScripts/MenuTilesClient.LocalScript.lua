@@ -114,7 +114,6 @@ local function notifyAlert(groupName, faceName)
 	sync()
 end
 
-bigButton("Rebirth", function() openPanel("Rebirth") end)
 bigButton("Shop", function() openPanel("RobuxShop") end)
 bigButton("Index", function() openPanel("Index") end)
 bigButton("Playtime", function() end)
@@ -129,7 +128,6 @@ bigButton("MyPets", function() openPanel("ActivePets") end)
 
 notifyAlert("DailyGroup", "Daily")
 notifyAlert("PlaytimeGroup", "Playtime")
-notifyAlert("RebirthGroup", "Rebirth")
 notifyAlert("IndexGroup", "Index")
 
 local Money = require(RS:WaitForChild("MonetizationConfig"))
@@ -379,15 +377,24 @@ local function muscleIcon(icon)
 	elseif icon:IsA("TextLabel") or icon:IsA("TextButton") then
 		icon.Text = ""
 	end
-	local t = icon:FindFirstChild("Muscle") or Instance.new("TextLabel")
+	local pic = require(RS:WaitForChild("GameConfig")).STRENGTH_ICON or ""
+	local want = pic ~= "" and "ImageLabel" or "TextLabel"
+	local t = icon:FindFirstChild("Muscle")
+	if t and t.ClassName ~= want then t:Destroy() t = nil end
+	t = t or Instance.new(want)
 	t.Name = "Muscle"
 	t.BackgroundTransparency = 1
 	t.AnchorPoint = Vector2.new(0.5, 0.5)
 	t.Position = UDim2.fromScale(0.5, 0.5)
 	t.Size = UDim2.fromScale(1.2, 1.2)
-	t.Text = "💪"
-	t.TextScaled = true
-	t.Font = Enum.Font.SourceSans
+	if want == "ImageLabel" then
+		t.Image = pic
+		t.ScaleType = Enum.ScaleType.Fit
+	else
+		t.Text = "💪"
+		t.TextScaled = true
+		t.Font = Enum.Font.SourceSans
+	end
 	t.ZIndex = icon.ZIndex + 1
 	t.Parent = icon
 	-- no 3D rod under the arm
