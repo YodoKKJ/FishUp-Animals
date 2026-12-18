@@ -73,6 +73,15 @@ local function barbell(p)
 	local mill = pen and mills and mills:FindFirstChild("Mill_" .. pen.Name)
 	return pivotOf(mill and (mill:FindFirstChild("PullPad") or mill))
 end
+-- Visible training bonus bubble (TrainingBonusClient: holder Frames with a UIScale, besides "Turbo")
+local function trainingBubble(p)
+	local g = gui(p, "TrainingBubble")
+	if not enabled(g) then return nil end
+	for _, c in ipairs(g:GetChildren()) do
+		if c:IsA("Frame") and c.Name ~= "Turbo" and c:FindFirstChildOfClass("UIScale") and shown(c) then return c end
+	end
+	return nil
+end
 local function shopRing(name)
 	local w = world()
 	local shops = w and w:FindFirstChild("Shops")
@@ -125,7 +134,9 @@ end
 
 function A.WindowOpen(p)
 	local blur = Lighting:FindFirstChild("PanelBlur")
-	return blur ~= nil and blur.Enabled
+	if blur ~= nil and blur.Enabled then return true end
+	-- Auto Sell window has no blur: count it as an open window too
+	return enabled(gui(p, "AutoSellGui"))
 end
 
 function A.TileButton(p, step)
@@ -137,7 +148,7 @@ end
 function A.Paused(p, step)
 	if p:GetAttribute("LoadingComplete") ~= true then return true end
 	if p:GetAttribute("Trading") == true then return true end
-	if p:GetAttribute("OnTreadmill") == true and not (step and step.Id == "train") then return true end
+	if p:GetAttribute("OnTreadmill") == true and not (step and (step.Id == "train" or step.WhileTraining)) then return true end
 	if step and step.Tile and A.WindowOpen(p) then return true end
 	if enabled(gui(p, "LoadingScreen")) then return true end
 	if enabled(gui(p, "ThrowResult")) then return true end
@@ -191,11 +202,15 @@ function A.Guide(p, step, advance)
 		local ring = shopRing("ShopFoodRing")
 		if near(p, ring, 6) then return { Tip = ("Step into the %s shop"):format(Y:format("Bait")) } end
 		return { Target = ring }
-	elseif step.Id == "info_rods" then
-		return { Tip = step.Title }
+	elseif step.Id == "info_bubbles" then
+		local bubble = p:GetAttribute("OnTreadmill") == true and trainingBubble(p)
+		if bubble then return { TargetUI = bubble, NoDim = true, Below = true, Tip = step.Title } end
+		return { Tip = step.Title, TipY = p:GetAttribute("OnTreadmill") == true and 0.3 or nil }
 	elseif step.Tile then
 		return { TargetUI = gui(p, "MenuTiles", step.Tile[1], step.Tile[2]), NoDim = true,
 			Side = step.Tile[1] == "RightTiles" and "left" or "right" }
+	elseif step.Info then
+		return { Tip = step.Title }
 	end
 	return {}
 end

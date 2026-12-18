@@ -17,11 +17,12 @@ O jogo também é editado pelo amigo **Trixinho_Dr** (com o Claude dele) via **T
 1. Plugin local `%LOCALAPPDATA%\Roblox\Plugins\FishBridge.server.lua` (cópia em `studio/FishBridge.server.lua`). Ele consulta `http://localhost:8765` e só roda no modo edição.
 2. Servidor: em `studio/`, `python -I bridge_server.py 8765` (deixar rodando em segundo plano).
 3. Rodar um job: `python run.py jobs_x.lua [timeout]`. O arquivo do job retorna `function(log) ... end` e roda no DataModel de **edição**. Um Play aberto só vê as mudanças depois de reiniciado.
-4. Baixar scripts do Studio: `python pull.py ../src/<caminho>.lua [...]` (fazer **antes** de editar: o amigo pode ter mudado no Studio).
-5. Enviar scripts: `python push.py ../src/<caminho>.lua [...]`. Seta o `.Source` da instância, que precisa já existir; pra criar uma nova, usar um job como `jobs_newls.lua`.
-6. Checar sintaxe: `python run.py jobs_syntax.lua` (lista de scripts no topo do arquivo; incluir os novos).
-7. Jobs rodam com permissão reduzida: não dá pra `LoadLocalAsset`, ler `Lighting.Technology` etc. Pra ler `.rbxm`, usar `studio/rbxm_read.py`.
-8. Saída com emoji: usar `PYTHONIOENCODING=utf-8`.
+4. `pull.py` e `push.py` usam um job temporário com nome único por chamada (antes, com vários Claudes ao mesmo tempo, um pegava o script do outro).
+5. Baixar scripts do Studio: `python pull.py ../src/<caminho>.lua [...]` (fazer **antes** de editar: o amigo pode ter mudado no Studio).
+6. Enviar scripts: `python push.py ../src/<caminho>.lua [...]`. Seta o `.Source` da instância, que precisa já existir; pra criar uma nova, usar um job como `jobs_newls.lua`.
+7. Checar sintaxe: `python run.py jobs_syntax.lua` (lista de scripts no topo do arquivo; incluir os novos).
+8. Jobs rodam com permissão reduzida: não dá pra `LoadLocalAsset`, ler `Lighting.Technology` etc. Pra ler `.rbxm`, usar `studio/rbxm_read.py`.
+9. Saída com emoji: usar `PYTHONIOENCODING=utf-8`.
 
 ## Segurança e combinados com o dono
 - Nunca publicar nem enviar nada pra conta dele sem ok explícito. Importar malha (FBX) = upload: ele importa ou autoriza.
@@ -39,7 +40,7 @@ O jogo também é editado pelo amigo **Trixinho_Dr** (com o Claude dele) via **T
 - **Bônus do índex**: completar o índex de um mundo dá ×(1,1 + 0,1×mundo) em dinheiro e treino (Ranch ×1,2, Forest ×1,3...). Não acumula: vale o maior. Atributo `IndexBonus` (`PetIndexService`), aplicado em `NestService`, `PlayerListStats`, `OfflineEarningsService` e `PlotService`.
 - **Nível = mundo**: `GameConfig.levelOf/levelProgress`. A força (XP) decide o mundo; o atributo `Level` é o mundo alcançado, e a barra do treino mostra a força até o próximo. No painel de dev, SET LEVEL N leva pro mundo N.
 - **Cercado**: 12 vagas no nível 1, +3 por nível (45 no 12).
-- **Zonas e mar**: `GameConfig.len/bounds` (zonas encurtadas, cortes em múltiplos de 12). Mar estilizado em quadradinhos: `Zones/*/StudSea` (job `jobs_water.lua`), cascatas `GameWorld/StudFalls`, decoração de pesca `GameWorld/FishDecor` (`jobs_fishdecor.lua`). Cópia do mapa antigo em `ServerStorage.GameWorld_Backup` (apagar quando o dono aprovar).
+- **Zonas e mar**: `GameConfig.len/bounds` (zonas encurtadas, cortes em múltiplos de 12). Mar estilizado em quadradinhos: `Zones/*/StudSea` (job `jobs_water.lua`), cascatas `GameWorld/StudFalls`, decoração de pesca `GameWorld/FishDecor` (`jobs_fishdecor.lua`). A cópia do mapa antigo (`ServerStorage.GameWorld_Backup`, 77 mil peças) foi apagada em 18/12/2026 com ok do dono.
 - **Paredes de força** por zona: `StarterPlayerScripts/ZoneWallsClient` (cliente; somem quando atinge `POWER_N`).
 - **Rebirth: removido** (o dono achou que não faz sentido). `RebirthService`, `RebirthClient`, `RebirthPanel` e o botão `RebirthGroup` foram guardados em `ServerStorage.RemovedRebirth` (job `jobs_norebirth.lua`); `_G.RebirthMult` não existe mais, então o multiplicador vale 1. `RebirthConfig` e os comandos de admin continuam lá, sem efeito.
 - **Painel de dev (admin)**: `AdminService` (servidor, valida tudo) + `Controllers/AdminController` (janela `AdminPanel`). Abre com **F2** ou pelo botão vermelho **DEV** no canto superior direito, que só aparece pra admin. Admin = criador do jogo (`Config.Admin.OwnerIsAdmin`), qualquer um no Studio (`StudioAlwaysAdmin`) e quem estiver em `Config.Admin.UserIds`. Dá dinheiro, nível, upgrades, bicho de qualquer zona/tamanho/mutação, isca, trilha, vara (`/admin rod <quem> <id|all>`, via `_G.GrantRod` no `RodService`), índice e boosts.
@@ -54,6 +55,16 @@ O jogo também é editado pelo amigo **Trixinho_Dr** (com o Claude dele) via **T
 - **Ofertas de Robux**: coluna da direita = x2 Money (sempre x2 Money), **TrainGroup** (x2→x3→x4→x5 Training, mostra o próximo passe; criado por `studio/jobs_traintile.lua`) e Pets; os que ainda dá pra comprar pulam a cada 5 s (`MenuTilesClient`). `OfferPopupClient` = faixa no topo a cada 10 min de jogo (1 min no Studio), x2 Money ou Training sorteado, some sozinha depois de 12 s (barra branca), nunca durante a pesca (`Throwing`) nem com janela aberta. Comprar pela faixa usa o passe gêmeo 5% mais barato (`offerPassId`/`offerPrice` no `MonetizationConfig`, ação `buyOffer` no `ShopService`); enquanto o passe gêmeo for 0, a faixa mostra o preço normal. Preços em `MonetizationConfig` (Money2 = 120; Training 19/49/99/199): o preço real é o da página do passe no Creator Hub.
 - **Passes de sorte e Autofish** (`MonetizationConfig.GAME_PASSES`, listados no `ShopService`): Lucky ×1,5 (150), Super Lucky ×2,5 (350), multiplicam entre si (`passLuck` no `ThrowService`, vale pro bicho e pros dados). **AutoFish** (250): botão AUTO FISH no HUD da pesca (`ScopeClient`); carrega até PERFECT, fisga sozinho e vence a luta sem minigame. No Studio o Autofish é liberado pra testar.
 - **Auto Sell** (pra todos): botão "Auto Sell" no menu da esquerda (`jobs_autoselltile.lua`) abre a janela do `AutoSellClient`. Regras por raridade: vender sim/não, e exceções pra manter (mutações, tamanhos). `AutoSellService` guarda em `prof.AutoSell` e o `ThrowService` vende na entrega (o índex conta igual). Secreto e primeiro peixe nunca são vendidos.
+- **Anúncio no servidor** (`AnnounceClient`, remote `CatchAnnounce` disparado no `ThrowService`): secreto, qualquer Golden e lendário Gigante aparecem pra todos numa faixa no topo (y=128).
+- **Badges** (`BadgeConfig` com ids 0 até o dono criar, `BadgeService` com `_G.Badges.award`): FirstCatch/Giant/Golden/Secret chamados no `ThrowService`; World5/10/15/20 e IndexComplete automáticos pelos atributos `Level`/`IndexBonusZone`.
+- **Códigos promocionais** (`CodesConfig`, `CodesService` com RemoteFunction `RedeemCode`, `CodesClient` = pílula CODES na Topbar). Prêmio em segundos de renda + fração da força até o próximo mundo; usados ficam em `prof.RedeemedCodes`.
+- **Chances visíveis**: loja de iscas mostra Legendary/Rare por isca; loja de varas mostra Giant/Mutation/Golden (Monte Carlo no cliente, com o multiplicador da vara) e selo LUCK xN; índex mostra o bônus atual e o próximo.
+- **Pacote inicial** (`MonetizationConfig.STARTER_PACK`, `StarterPackService`, `StarterPackClient`): Fly Lure + Coral Rod + 20 min de renda (mín. $50K), oferecido por 48 h desde a 1ª visita (`prof.StarterPackUntil`), uma vez só. **productId ainda 0** (mostra SOON).
+- **Evento de fim de semana** (`EventConfig`): sábado e domingo (UTC) x2, alternando por semana entre x2 Money e x2 Training; aplicado em `GlobalBoost.value`; selo no canto superior direito (`StarterPackClient`).
+- **Varas do fim**: sorte extra das últimas varas de moeda de ×1,1 (Fairy) a ×3 (Leviathan); Diamond ×3, VIP ×8, Phoenix ×50 (`ShotLuck.ROD_LUCK`).
+- **Anti-trapaça** (`ThrowService`): limite de 15 mensagens/s no remote da pesca, força do lançamento cortada se a barra não teve tempo de carregar, fisgada < 0,1 s após a mordida ignorada, luta com tempo mínimo por acerto.
+- **Recompensas de tempo jogado**: o valor fixo é o mínimo; crescem com a renda e a força (`PlaytimeRewardsConfig.AmountFor`).
+- **Salvamento**: o `StatsService` só grava campos listados no `snapshot()` e no load. Campo novo no perfil = acrescentar nos dois (AutoSell, RedeemedCodes, FirstCatchDone, StarterPack* já estão).
 - **VIP**: `MonetizationConfig.VIP_PASS_ID` (**ainda 0**) e `RodService` (`grantVip`, `_G.GrantVip`).
 - **Bichos com barbatana**: `ServerStorage/Zones/<zona>/Animals` (partes com atributo `FishFin`, job `jobs_fins.lua`). Os bichos do mar foram pulados.
 
@@ -65,10 +76,9 @@ O jogo também é editado pelo amigo **Trixinho_Dr** (com o Claude dele) via **T
 
 ## Pendências conhecidas (antes de lançar)
 - Compras com Robux ainda apontam pro dono do template (**RG Labs**). Criar passes e produtos próprios e trocar os IDs em `MonetizationConfig`/`RodConfig`. Criar o **passe VIP**.
-- Recompensa de grupo (`Shared/Config.FreeReward.GroupId`) aponta pro grupo da RG Labs.
-- Nomes do DataStore ainda são "SnipeAnimals…" (trocar antes de ter jogadores).
-- Validar no servidor a força enviada pelo cliente no lançamento (anti-trapaça).
-- Sem música (`Config.Sounds.Music.Tracks` vazio), sem badges, sem códigos promocionais.
+- Recompensa de grupo desligada (`Shared/Config.FreeReward.GroupId = 0`) até o dono criar o grupo dele.
+- DataStores renomeados pra "FishAnimals…" em 18/12/2026 (saves zerados).
+- Sem música (`Config.Sounds.Music.Tracks` vazio: precisa de IDs de faixas). Badges criados no código, mas os ids no Creator Hub são do dono.
 - Testar no celular; medir FPS no jogo publicado.
 - Laguinhos 11–30 e mais detalhes no mapa conforme referências do dono.
 

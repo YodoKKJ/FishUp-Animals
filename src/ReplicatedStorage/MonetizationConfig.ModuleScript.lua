@@ -74,6 +74,15 @@ M.UPGRADES = {
                    3742095410, 3742095417, 3742095427, 3742095437, 3742095445 } },
 }
 
+-- Starter pack (developer product, bought once): shown to new players for HOURS after their first visit
+-- (StarterPackService / StarterPackClient). TODO (owner): create the product and put its id here.
+M.STARTER_PACK = {
+    productId = 0, price = 49,
+    bait = "FlyLure", rod = "CoralRod",
+    incomeMinutes = 20, minCoins = 50000, -- money: 20 minutes of the player's income, at least $50K
+    hours = 48,
+}
+
 M.REBIRTH_SKIP = { productId = 3742095451, price = 99 }
 
 M.SERVER_BOOST = {

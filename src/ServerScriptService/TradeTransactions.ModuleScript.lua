@@ -1,5 +1,5 @@
 local DSS=game:GetService("DataStoreService")
-local STORE=require(game:GetService("ReplicatedStorage").Shared.Config).DataStores.Trades or "SnipeAnimalsTrades_v1"
+local STORE=require(game:GetService("ReplicatedStorage").Shared.Config).DataStores.Trades or "FishAnimalsTrades_v1"
 local okStore,store=pcall(function() return DSS:GetDataStore(STORE) end)
 if not okStore then store=nil end
 local M={}

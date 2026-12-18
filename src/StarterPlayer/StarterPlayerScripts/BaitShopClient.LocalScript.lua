@@ -154,7 +154,70 @@ end
 local subtitle = frame:FindFirstChild("Subtitle")
 if subtitle then
 	subtitle.RichText = true
-	subtitle.Text = 'Better ammo gives <font color="' .. LUCK_GREEN .. '">more Luck</font> when you shoot'
+	subtitle.Text = 'Better bait gives <font color="' .. LUCK_GREEN .. '">more Luck</font>: rarer animals bite'
+end
+
+-- what the bait does: chance of a Legendary / Rare catch with it (same math the server rolls with,
+-- every zone has 4 common, 2 uncommon, 1 rare, 1 legendary)
+local CatchRolls = require(RS:WaitForChild("CatchRolls"))
+local DOT = utf8.char(183) -- middle dot (kept out of the source text)
+local BY_TIER = { { "a", "b", "c", "d" }, { "e", "f" }, { "g" }, { "h" } }
+local function pct(p)
+	local v = (tonumber(p) or 0) * 100
+	local s
+	if v >= 10 then s = string.format("%.0f", v)
+	elseif v >= 1 then s = string.format("%.1f", v)
+	elseif v >= 0.1 then s = string.format("%.2f", v)
+	else s = string.format("%.3f", v) end
+	if s:find("%.") then s = s:gsub("0+$", ""):gsub("%.$", "") end
+	return s .. "%"
+end
+local function tierHex(t)
+	local def = Cfg.TIERS and Cfg.TIERS[t]
+	return "#" .. (def and def.color or Color3.new(1, 1, 1)):ToHex()
+end
+local function chancesText(luck)
+	local w = CatchRolls.tierChances(BY_TIER, luck or 1)
+	return ('<font color="%s">Legendary %s</font>  ' .. DOT .. '  <font color="%s">Rare %s</font>'):format(
+		tierHex(4), pct(w[4]), tierHex(3), pct(w[3]))
+end
+local function addChances(card, luck)
+	local lr = card:FindFirstChild("LuckRow")
+	if lr then
+		-- lift the luck row a little so the chance line fits under it
+		lr.Position = UDim2.new(0.5, 0, 0, 238)
+		lr.Size = UDim2.new(1, -16, 0, 40)
+		local clover = lr:FindFirstChild("Clover")
+		if clover then clover.Size = UDim2.fromOffset(38, 38) end
+		for _, n in ipairs({ "Word", "Amount" }) do
+			local t = lr:FindFirstChild(n)
+			if t and t:IsA("TextLabel") then
+				t.TextSize = 32
+				t.Size = UDim2.fromOffset(0, 38)
+			end
+		end
+	end
+	local line = Instance.new("TextLabel")
+	line.Name = "Chances"
+	line.BackgroundTransparency = 1
+	line.AnchorPoint = Vector2.new(0.5, 0)
+	line.Position = UDim2.new(0.5, 0, 0, 262)
+	line.Size = UDim2.new(1, -20, 0, 28)
+	line.FontFace = FONT
+	line.RichText = true
+	line.TextScaled = true
+	line.TextColor3 = Color3.new(1, 1, 1)
+	line.Text = chancesText(luck)
+	line.ZIndex = 22
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = 24
+	cap.Parent = line
+	local st = Instance.new("UIStroke")
+	st.Color = INK
+	st.Thickness = 2.5
+	st.LineJoinMode = Enum.LineJoinMode.Round
+	st.Parent = line
+	line.Parent = card
 end
 
 for i, def in ipairs(Baits.LIST) do
@@ -231,6 +294,8 @@ for i, def in ipairs(Baits.LIST) do
 		part("Amount", "x" .. luckText(def.luck or 1), Color3.new(1, 1, 1), 3)
 		row.Parent = c
 	end
+	if descLabel then descLabel.Visible = false end
+	addChances(c, def.luck)
 	local pill = c:FindFirstChild("RarityPill")
 	if pill then pill.Visible = false end
 	local hue, saturation, value = def.color:ToHSV()

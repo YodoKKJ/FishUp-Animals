@@ -67,6 +67,35 @@ end
 
 local current -- { id, holder, parts..., born, expires, claimed }
 
+local function bubbleScale()
+	local v = workspace.CurrentCamera.ViewportSize
+	return math.clamp(math.min(v.X / 1400, v.Y / 850), 0.65, 1)
+end
+
+-- random spot for a bubble of scale k, in pixels of this gui (below the top bar): middle of the screen,
+-- clear of the side menus, the TURBO badge and the STOP button / XP bar at the bottom (TrainingHUD)
+local function spot(k)
+	local size = gui.AbsoluteSize
+	if size.X < 10 then size = workspace.CurrentCamera.ViewportSize end
+	local halfW, halfH = 85 * k, 100 * k
+	local v = workspace.CurrentCamera.ViewportSize
+	local turboK = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.6, 1)
+	local top = math.max(size.Y * 0.4, 70 + 66 * turboK + halfH + 6) -- under the TURBO badge
+	local bottom = size.Y * 0.62
+	local hud = pg:FindFirstChild("TrainingHUD")
+	local stop = hud and hud:FindFirstChild("Stop")
+	if stop and stop:IsA("GuiObject") and stop.Visible and stop.AbsoluteSize.Y > 0 then
+		local stopTop = stop.AbsolutePosition.Y - gui.AbsolutePosition.Y
+		bottom = math.min(bottom, stopTop - halfH - 8)
+	end
+	-- short screens (phones): staying clear of STOP matters more than of the badge
+	if bottom < top then top = math.max(bottom, halfH + 4) bottom = top end
+	local left = math.max(size.X * 0.3, halfW + size.X * 0.2)
+	local right = math.min(size.X * 0.7, size.X * 0.8 - halfW)
+	if right < left then left, right = size.X * 0.5, size.X * 0.5 end
+	return UDim2.fromOffset(math.floor(rng:NextNumber(left, right)), math.floor(rng:NextNumber(top, bottom)))
+end
+
 local function build(d)
 	local mult = math.clamp(math.floor(tonumber(d.Multiplier) or 2), 2, 4)
 	local colours = STYLE[mult] or STYLE[2]
@@ -74,7 +103,7 @@ local function build(d)
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Size = UDim2.fromOffset(170, 200)
-	holder.Position = UDim2.fromScale(rng:NextNumber(0.3, 0.7), rng:NextNumber(0.4, 0.62))
+	holder.Position = spot(bubbleScale())
 	local sc = Instance.new("UIScale")
 	sc.Scale = 0
 	sc.Parent = holder
@@ -161,8 +190,7 @@ local function build(d)
 	corner(bar)
 	bar.Parent = track
 
-	local v = workspace.CurrentCamera.ViewportSize
-	local k = math.clamp(math.min(v.X / 1400, v.Y / 850), 0.65, 1)
+	local k = bubbleScale()
 	TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = k }):Play()
 
 	local now = workspace:GetServerTimeNow()
@@ -258,8 +286,10 @@ local function startTurbo(mult, ends, secs)
 	turboFrom = workspace:GetServerTimeNow()
 	turboEnds = tonumber(ends) or (turboFrom + (tonumber(secs) or 5))
 	turbo.Visible = true
-	turboScale.Scale = 1.3
-	TweenService:Create(turboScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local v = workspace.CurrentCamera.ViewportSize
+	local k = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.6, 1) -- smaller on phones (spot() uses the same)
+	turboScale.Scale = 1.3 * k
+	TweenService:Create(turboScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = k }):Play()
 end
 
 RunService.RenderStepped:Connect(function()

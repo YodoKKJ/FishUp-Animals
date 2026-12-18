@@ -22,7 +22,7 @@ return function(log)
 	for _, z in ipairs({ 2, 4, 6, 7, 11, 20 }) do
 		log(("secret zone %d: no bait 1 in %d, best coin bait 1 in %d"):format(z, math.floor(1 / R.secretChance(z, 1)), math.floor(1 / R.secretChance(z, Foods.LIST[15].luck))))
 	end
-	for _, id in ipairs({ "ToyRod", "PirateRod", "IceRod", "MechaRod", "RainbowLeviathanRod", "DiamondRod", "VIPRod", "PhoenixRod" }) do
+	for _, id in ipairs({ "EnchantedRod", "PharaohRod", "MechaRod", "VoidRod", "RainbowLeviathanRod", "DiamondRod", "VIPRod", "PhoenixRod" }) do
 		local set = SL.diceFor(id)
 		local giant, mut, gold = 0, 0, 0
 		local n = 20000

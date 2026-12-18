@@ -70,6 +70,85 @@ end
 UIKit.adoptBlock(frame)
 UIKit.tintOnHover(closeBtn, K.close)
 
+-- Index bonus pill in the header: the bonus the player has now (best completed zone, not cumulative)
+-- and the next one to aim for. Server attributes: IndexBonus (1 = none) and IndexBonusZone (0 = none).
+local BONUS_FIRST = (Cfg.INDEX and Cfg.INDEX.BONUS_FIRST) or 1.2 -- same defaults as PetIndexService
+local BONUS_STEP = (Cfg.INDEX and Cfg.INDEX.BONUS_STEP) or 0.1
+local function bonusFor(zone) return BONUS_FIRST + BONUS_STEP * (zone - 1) end
+local function multText(m)
+	local s = string.format("%.2f", m):gsub("0+$", ""):gsub("%.$", "")
+	return "x" .. s
+end
+local bonusPill, bonusTop, bonusBottom
+do
+	bonusPill = Instance.new("Frame")
+	bonusPill.Name = "IndexBonus"
+	bonusPill.AnchorPoint = Vector2.new(1, 0.5)
+	bonusPill.Position = UDim2.new(1, -100, 0.5, 0) -- left of the Close button
+	bonusPill.Size = UDim2.fromOffset(400, 60)
+	bonusPill.BackgroundColor3 = Color3.fromRGB(12, 16, 28)
+	bonusPill.BackgroundTransparency = 0.35
+	bonusPill.ZIndex = 22
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = bonusPill
+	local st = Instance.new("UIStroke")
+	st.Color = INK
+	st.Thickness = 2.5
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = bonusPill
+	local function line(name, y, h, maxSize)
+		local t = Instance.new("TextLabel")
+		t.Name = name
+		t.BackgroundTransparency = 1
+		t.Position = UDim2.new(0, 10, 0, y)
+		t.Size = UDim2.new(1, -20, 0, h)
+		t.Font = Enum.Font.FredokaOne
+		t.RichText = true
+		t.TextScaled = true
+		t.TextColor3 = WHITE
+		t.ZIndex = 23
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = maxSize
+		cap.Parent = t
+		local s = Instance.new("UIStroke")
+		s.Color = INK
+		s.Thickness = 2
+		s.Parent = t
+		t.Parent = bonusPill
+		return t
+	end
+	bonusTop = line("Current", 4, 28, 26)
+	bonusBottom = line("Next", 33, 22, 20)
+	bonusPill.Parent = header
+end
+local function refreshBonus()
+	local mult = math.max(1, tonumber(plr:GetAttribute("IndexBonus")) or 1)
+	local best = tonumber(plr:GetAttribute("IndexBonusZone"))
+	if not best then
+		best = mult > 1.001 and math.floor((mult - BONUS_FIRST) / BONUS_STEP + 1.5) or 0
+	end
+	best = math.clamp(math.floor(best), 0, ZONES)
+	if mult > 1.001 then
+		bonusTop.Text = ('Index bonus: <font color="#78FF82">%s</font> money &amp; training'):format(multText(mult))
+	else
+		bonusTop.Text = 'Index bonus: <font color="#CDD2DE">none yet</font>'
+	end
+	local nextZone = best + 1
+	if nextZone <= ZONES then
+		local name = Cfg.NAMES[nextZone] or ("Zone " .. nextZone)
+		local h, s = (Cfg.COLORS[nextZone] or WHITE):ToHSV()
+		local colour = Color3.fromHSV(h, math.clamp(s, 0.45, 0.75), 1)
+		bonusBottom.Text = ('Complete <font color="#%s">%s</font> for <font color="#78FF82">%s</font>')
+			:format(colour:ToHex(), name, multText(bonusFor(nextZone)))
+	else
+		bonusBottom.Text = '<font color="#FFD83C">Best bonus unlocked!</font>'
+	end
+end
+plr:GetAttributeChangedSignal("IndexBonus"):Connect(function() refreshBonus() end)
+plr:GetAttributeChangedSignal("IndexBonusZone"):Connect(function() refreshBonus() end)
+refreshBonus()
+
 local toastColour = toast and toast.TextColor3 or K.bar.hi
 local toastToken = 0
 local function say(text, colour)

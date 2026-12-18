@@ -528,7 +528,21 @@ task.spawn(function()
 end)
 
 local STACK_H = stack.Size.Y.Offset
+local STACK_W = stack.Size.X.Offset
 local STATS_H = stats.Size.Y.Offset
+local TILES_H = tiles.Size.Y.Offset
+local JUMP_CLEAR = 96 -- phone jump button: 70 px tall, 20 px above the bottom edge (bottom-right)
+
+-- height actually used by the tiles inside a column (the right column has empty room at the bottom)
+local function contentHeight(root, fallback)
+	local h = 0
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("GuiObject") and c.Visible then
+			h = math.max(h, c.Position.Y.Offset + c.Size.Y.Offset * (1 - c.AnchorPoint.Y))
+		end
+	end
+	return h > 0 and h or fallback
+end
 
 local function fit()
 	local cam = workspace.CurrentCamera
@@ -539,10 +553,26 @@ local function fit()
 	local inset = math.max(GuiService:GetGuiInset().Y, GuiService.TopbarInset.Max.Y)
 	local lift = small and (math.floor(math.min(vp.X, vp.Y) * 0.15) + 14) or 0
 	local footer = tonumber(stats:GetAttribute("FriendBoostFooterReserve")) or 0
+	local statsDisplayScale = math.clamp(tonumber(stats:GetAttribute("StatsDisplayScale")) or 1, 0.25, 1.25)
+	local tilesH = contentHeight(tiles, TILES_H)
+	local side = false -- phones in landscape: counters next to the left column
 	if small then
-		local room = vp.Y - inset - 8 - lift - footer
-		local need = STACK_H + STATS_H + 30
-		k = math.clamp(room / need, 0.3, 0.62)
+		-- phones: both columns start right under the top bar and use the height down to the thumbstick /
+		-- jump button area; the cash + strength counters sit next to the left column instead of under it
+		local roomL = vp.Y - inset - 8 - lift - footer
+		local roomR = vp.Y - inset - 8 - math.max(lift, JUMP_CLEAR)
+		k = math.clamp(math.min(roomL / STACK_H, roomR / tilesH), 0.3, 0.62)
+		local statsRight = base.stack.X.Offset + STACK_W * k + 10 + 370 * k * statsDisplayScale
+		side = vp.X > vp.Y and statsRight < vp.X * 0.5
+		if not side then -- portrait / very narrow: counters under the left column (as before)
+			k = math.clamp(roomL / (STACK_H + STATS_H + 30), 0.3, 0.62)
+		end
+	else
+		-- medium screens: the left column (centred) and the counters under it must not overlap,
+		-- and the columns must stay under the top bar
+		local fitV = (vp.Y / 2 - 13 - footer) / (STACK_H / 2 + STATS_H * statsDisplayScale)
+		local fitTop = (vp.Y / 2 - 7 - inset) / (math.max(STACK_H, TILES_H) / 2)
+		k = math.max(0.45, math.min(k, fitV, fitTop))
 	end
 
 	if stackScale then stackScale.Scale = k end
@@ -552,17 +582,25 @@ local function fit()
 			if base then st.Thickness = math.max(1, math.floor(base * k / EDIT_K + 0.5)) end
 		end
 	end
-	local statsDisplayScale = math.clamp(tonumber(stats:GetAttribute("StatsDisplayScale")) or 1, 0.25, 1.25)
 	if statScale then statScale.Scale = k * statsDisplayScale end
 	if tileScale then tileScale.Scale = k end
 
 	if small then
-		stack.Position = UDim2.new(base.stack.X.Scale, base.stack.X.Offset, 0, math.floor(inset + 4 + STACK_H * k / 2))
+		local top = math.floor(inset + 4)
+		stack.Position = UDim2.new(base.stack.X.Scale, base.stack.X.Offset, 0, top + math.floor(STACK_H * k / 2))
+		if side then
+			tiles.Position = UDim2.new(base.tiles.X.Scale, base.tiles.X.Offset, 0, top + math.floor(TILES_H * k / 2))
+			local stackRight = base.stack.X.Offset + math.ceil(STACK_W * k) + 10
+			stats.Position = UDim2.new(0, stackRight, 0, top + math.floor(STACK_H * k) - footer)
+		else
+			tiles.Position = base.tiles
+			stats.Position = base.stats - UDim2.fromOffset(0, lift + footer)
+		end
 	else
 		stack.Position = base.stack
+		tiles.Position = base.tiles
+		stats.Position = base.stats - UDim2.fromOffset(0, footer)
 	end
-	tiles.Position = base.tiles
-	stats.Position = base.stats - UDim2.fromOffset(0, lift + footer)
 
 	if note then note.TextSize = math.floor(base.note * k) end
 end

@@ -25,9 +25,10 @@ local function publish(p)
 end
 local function grant(p,d)
  local P=_G.Profile
- if d.Kind=="Coins" then return P.set(p,"Coins",P.value(p,"wallet","Coins")+d.Amount)~=nil
+ local amount=Config.AmountFor and Config.AmountFor(d,p) or d.Amount
+ if d.Kind=="Coins" then return P.set(p,"Coins",P.value(p,"wallet","Coins")+amount)~=nil
  elseif d.Kind=="Speed" then
-  Training.add(p,d.Amount) return true end
+  Training.add(p,amount) return true end
  return false
 end
 remote.OnServerEvent:Connect(function(p,action,id)

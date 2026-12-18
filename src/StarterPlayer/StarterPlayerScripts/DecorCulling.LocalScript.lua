@@ -32,9 +32,18 @@ local function zoneOf(z)
 	return nil
 end
 
+-- phones / low graphics (PerfClient sets LowFx): keep decor for fewer zones around each centre
+local function window()
+	if plr:GetAttribute("LowFx") == true then
+		return math.min(BEHIND, 2), math.min(AHEAD, 3)
+	end
+	return BEHIND, AHEAD
+end
+
 local function wanted(n, centres)
+	local behind, ahead = window()
 	for _, c in ipairs(centres) do
-		if n >= c - BEHIND and n <= c + AHEAD then return true end
+		if n >= c - behind and n <= c + ahead then return true end
 	end
 	return false
 end

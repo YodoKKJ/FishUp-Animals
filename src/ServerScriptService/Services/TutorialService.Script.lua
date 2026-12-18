@@ -3,7 +3,7 @@ local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local F=RS:WaitForChild("Tutorial")local C=require(F:WaitForChild("Config"))local R=F:WaitForChild("Remote")
 if C.Enabled==false then return end
-local STORE=C.StoreName or "SnipeAnimals_Tutorial_v1"
+local STORE=C.StoreName or "FishAnimals_Tutorial_v1"
 local store
 if not Run:IsStudio()then local ok,s=pcall(function()return game:GetService("DataStoreService"):GetDataStore(STORE)end)if ok then store=s end end
 

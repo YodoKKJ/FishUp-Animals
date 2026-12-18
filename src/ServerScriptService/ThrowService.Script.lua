@@ -89,6 +89,14 @@ local function passLuck(plr)
 	return m
 end
 
+-- big catches are announced to the whole server (AnnounceClient shows the banner)
+local announceRemote = remotes:FindFirstChild("CatchAnnounce")
+if not announceRemote then
+	announceRemote = Instance.new("RemoteEvent")
+	announceRemote.Name = "CatchAnnounce"
+	announceRemote.Parent = remotes
+end
+
 local function speciesByTier(zone)
 	local lib = workspace:FindFirstChild("AnimalLibrary")
 	local folder = lib and lib:FindFirstChild("Zone" .. zone)
@@ -203,6 +211,13 @@ local function finish(plr, root, cf, keepFocus)
 end
 
 local readyAt = {}
+-- anti-cheat: when the player could start charging the next cast (every switch back to "aim")
+local aimSince = setmetatable({}, { __mode = "k" })
+local function charged(power)
+	-- the bar fills as (1 - cos(pi * t / CHARGE_PERIOD)) / 2: least time a real charge needs to reach this power
+	power = math.clamp(power, 0, 1)
+	return math.acos(1 - 2 * power) / math.pi * FishCfg.CHARGE_PERIOD
+end
 local scoped = {}
 local lastScope, scopeQueued = {}, {}
 
@@ -284,7 +299,7 @@ local function scopeFocus(plr, camZ)
 end
 
 local function startAim(plr, root, hum)
-	state[plr] = "aim"
+	state[plr] = "aim"; aimSince[plr] = os.clock()
 	plr:SetAttribute("Throwing", true)
 	local y = T.CENTER.Y + hum.HipHeight + root.Size.Y / 2
 	-- fish from wherever you stepped onto the dock: keep your X, only step up to the rail
@@ -348,7 +363,7 @@ local function throw(plr, hit)
 	local food = Foods.byId(plr:GetAttribute("Food") or "")
 	local z = hit.z
 	if z ~= z then
-		state[plr] = "aim"
+		state[plr] = "aim"; aimSince[plr] = os.clock()
 		return
 	end
 	local zone = hit.zone
@@ -390,7 +405,7 @@ local function throw(plr, hit)
 			tier, species, secret, speciesChance = CatchRolls.rollSpecies(rng, zone, speciesByTier(zone), bonus * pass)
 		end
 		if not species then
-			state[plr] = "aim"
+			state[plr] = "aim"; aimSince[plr] = os.clock()
 			remote:FireClient(plr, "escaped")
 			return
 		end
@@ -452,6 +467,23 @@ local function throw(plr, hit)
 			if P then P.set(plr, "Caught", (P.value(plr, "stats", "Caught") or 0) + 1) end
 			local prof = P and P.get(plr)
 			if prof and not prof.FirstCatchDone then prof.FirstCatchDone = true end
+			-- badges (BadgeService) and the server-wide shout for the big ones
+			local B = _G.Badges
+			if B and B.award then
+				pcall(B.award, plr, "FirstCatch")
+				if size >= #Cfg.SIZES then pcall(B.award, plr, "Giant") end
+				if mutation == "Golden" then pcall(B.award, plr, "Golden") end
+				if secret then pcall(B.award, plr, "Secret") end
+			end
+			local loud = secret or mutation == "Golden" or (size >= #Cfg.SIZES and tier >= 4)
+			if loud then
+				local mut = Mutations.byId(mutation)
+				announceRemote:FireAllClients({
+					player = plr.DisplayName, secret = secret == true,
+					text = ("%s%s %s"):format(mut and (mut.name .. " ") or "", Cfg.SIZES[size].name, tostring(species)),
+					zone = Cfg.NAMES[zone] or ("Zone " .. zone),
+				})
+			end
 		end
 		-- Auto Sell: sold on the spot if the player's rules say so (never secrets or the first catch)
 		local function autoSell()
@@ -584,7 +616,7 @@ end
 
 endCast = function(plr, why)
 	casting[plr] = nil
-	if state[plr] == "fish" or state[plr] == "bite" or state[plr] == "fight" then state[plr] = "aim" end
+	if state[plr] == "fish" or state[plr] == "bite" or state[plr] == "fight" then state[plr] = "aim"; aimSince[plr] = os.clock() end
 	local f = focusParts[plr]
 	if f and f.Name == "CastFocus" then
 		focusParts[plr] = nil
@@ -610,6 +642,12 @@ local function cast(plr, power)
 	power = tonumber(power)
 	if not power or power ~= power then return end
 	power = math.clamp(power, 0, 1)
+	-- anti-cheat: you can't release a charge before the bar could physically get there
+	local waited = os.clock() - math.max(aimSince[plr] or 0, readyAt[plr] or 0)
+	if waited < charged(power) * 0.8 then
+		local k = math.clamp(waited / math.max(0.01, FishCfg.CHARGE_PERIOD), 0, 1)
+		power = math.min(power, (1 - math.cos(k * math.pi)) / 2)
+	end
 	local root = parts(plr)
 	if not root then return end
 	local maxZ, reach = maxRangeZ(plr)
@@ -651,7 +689,7 @@ local function cast(plr, power)
 			local c2 = casting[plr]
 			if c2 and c2.token == token and state[plr] == "bite" then
 				casting[plr] = nil
-				state[plr] = "aim"
+				state[plr] = "aim"; aimSince[plr] = os.clock()
 				remote:FireClient(plr, "escaped")
 			end
 		end)
@@ -663,7 +701,7 @@ local function reelIn(plr)
 	local c = casting[plr]
 	if c and state[plr] == "fish" then
 		casting[plr] = nil
-		state[plr] = "aim"
+		state[plr] = "aim"; aimSince[plr] = os.clock()
 		remote:FireClient(plr, "reeled")
 	end
 end
@@ -672,6 +710,7 @@ end
 local function hook(plr)
 	local c = casting[plr]
 	if not c or state[plr] ~= "bite" then return end
+	if os.clock() - (c.biteAt or 0) < 0.1 then return end -- anti-cheat: faster than a human can react
 	state[plr] = "fight"
 	-- the animal on the hook is decided now (same dice and luck the catch used to roll after the fight),
 	-- so the fight can be as long as its rarity: rarer animal = more hits
@@ -710,7 +749,7 @@ local function hook(plr)
 		local c2 = casting[plr]
 		if c2 and c2.token == token and state[plr] == "fight" then
 			casting[plr] = nil
-			state[plr] = "aim"
+			state[plr] = "aim"; aimSince[plr] = os.clock()
 			remote:FireClient(plr, "snapped")
 		end
 	end)
@@ -720,9 +759,10 @@ local function landed(plr, ok)
 	local c = casting[plr]
 	if not c or state[plr] ~= "fight" then return end
 	casting[plr] = nil
-	state[plr] = "aim"
+	state[plr] = "aim"; aimSince[plr] = os.clock()
 	local took = os.clock() - (c.fightAt or os.clock())
-	local minTime = (c.keys or 5) / FishCfg.MINIGAME_PERFECT_MULT * FishCfg.MINIGAME_MIN_KEY_TIME
+	local minTime = math.max((c.keys or 5) / FishCfg.MINIGAME_PERFECT_MULT * FishCfg.MINIGAME_MIN_KEY_TIME,
+		(c.keys or 5) * (FishCfg.MINIGAME_KEY_GAP or 0.3) * 0.9) -- anti-cheat: a real fight can't be quicker
 	if ok ~= true or took < minTime then
 		remote:FireClient(plr, "snapped")
 		return
@@ -734,7 +774,22 @@ local function landed(plr, ok)
 	})
 end
 
+-- anti-cheat: at most ~15 fishing messages per second per player, the rest is dropped
+local budget = setmetatable({}, { __mode = "k" })
+local function allowed(plr)
+	local now = os.clock()
+	local b = budget[plr]
+	if not b or now - b.t0 >= 1 then
+		b = { t0 = now, n = 0 }
+		budget[plr] = b
+	end
+	b.n += 1
+	if b.n == 40 then warn(("[Throw] %s is flooding the fishing remote"):format(plr.Name)) end
+	return b.n <= 15
+end
+
 remote.OnServerEvent:Connect(function(plr, action, power, a2, a3)
+	if not allowed(plr) then return end
 	if action == "shoot" then
 		shoot(plr, power, a2, a3)
 	elseif action == "cast" then

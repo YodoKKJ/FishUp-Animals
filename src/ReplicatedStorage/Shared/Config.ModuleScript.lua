@@ -1,11 +1,11 @@
 local Config = {}
 
 Config.DataStores = {
-	Profile = "SnipeAnimalsProfile_v1",
-	Bans    = "SnipeAnimalsBans_v1",
-	Board   = "SnipeAnimalsBoard_",
-	Boost   = "SnipeAnimalsBoost_v1",
-	Trades  = "SnipeAnimalsTrades_v1",
+	Profile = "FishAnimalsProfile_v1",
+	Bans    = "FishAnimalsBans_v1",
+	Board   = "FishAnimalsBoard_",
+	Boost   = "FishAnimalsBoost_v1",
+	Trades  = "FishAnimalsTrades_v1",
 }
 
 Config.DefaultSettings = {
@@ -13,7 +13,7 @@ Config.DefaultSettings = {
 }
 
 Config.FreeReward = {
-	GroupId = 462497082,
+	GroupId = 0, -- TODO (owner): our own group id (was the template's RG Labs group); 0 = reward off
 	Speed = 300,
 }
 

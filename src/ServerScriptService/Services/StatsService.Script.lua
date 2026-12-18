@@ -141,6 +141,11 @@ local function snapshot(player)
     out.FoodEquipped = profile.FoodEquipped
     out.RodsOwned = profile.RodsOwned
     out.RodEquipped = profile.RodEquipped
+		out.AutoSell = profile.AutoSell -- Auto Sell rules (AutoSellService)
+		out.RedeemedCodes = profile.RedeemedCodes -- promo codes already used (CodesService)
+		out.FirstCatchDone = profile.FirstCatchDone == true -- the special first catch was given (ThrowService)
+		out.StarterPackBought = profile.StarterPackBought == true -- StarterPackService
+		out.StarterPackUntil = tonumber(profile.StarterPackUntil)
 		out.PetInventory = profile.PetInventory
 		out.LuckyThrows = math.max(0, math.floor(tonumber(player:GetAttribute("LuckyThrows")) or 0))
 		out.PlotLevel = profile.PlotLevel
@@ -462,6 +467,11 @@ local function load(player)
         FoodEquipped = type(saved.FoodEquipped) == "string" and saved.FoodEquipped or "",
         RodsOwned = type(saved.RodsOwned) == "table" and saved.RodsOwned or {},
         RodEquipped = type(saved.RodEquipped) == "string" and saved.RodEquipped or "",
+		AutoSell = type(saved.AutoSell) == "table" and saved.AutoSell or nil,
+		RedeemedCodes = type(saved.RedeemedCodes) == "table" and saved.RedeemedCodes or {},
+		FirstCatchDone = saved.FirstCatchDone == true,
+		StarterPackBought = saved.StarterPackBought == true,
+		StarterPackUntil = tonumber(saved.StarterPackUntil),
 		PetInventory = type(saved.PetInventory) == "table" and saved.PetInventory or {},
 		PlotLevel = tonumber(saved.PlotLevel) or 1,
 		MillLevel = tonumber(saved.MillLevel) or 1,

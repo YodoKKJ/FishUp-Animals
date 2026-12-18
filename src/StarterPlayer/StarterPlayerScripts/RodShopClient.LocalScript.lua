@@ -201,8 +201,8 @@ local function fillDice(row, def)
 	local list = row:FindFirstChildOfClass("UIListLayout")
 	if list then list.Padding = UDim.new(0, gap) end
 	row.AnchorPoint = Vector2.new(0.5, 0.5)
-	row.Position = UDim2.new(0, left + width / 2, 0, 266)
-	row.Size = UDim2.new(0, width, 0, 42)
+	row.Position = UDim2.new(0, left + width / 2, 0, 246) -- a bit higher: the chance line goes under it
+	row.Size = UDim2.new(0, width, 0, 38)
 	row.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
 	row.BackgroundTransparency = 0.55
 	local corner = row:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
@@ -245,6 +245,118 @@ local function fillDice(row, def)
 		end
 		die.Parent = row
 	end
+end
+
+-- What the rod's dice do: chance of a Giant, of any mutation and of Golden, with the rod's own luck
+-- multiplier (VIP x5, Phoenix x50). Same math as the server (ThrowService): luck = product of the faces
+-- x rod luck (no pass, no cast bonus here). Monte Carlo over the dice, exact odds per roll, cached per rod.
+local CatchRolls = require(RS:WaitForChild("CatchRolls"))
+local DOT = utf8.char(183) -- middle dot (kept out of the source text)
+local Mutations = require(RS:WaitForChild("MutationConfig"))
+local STAT_SAMPLES = 4000
+local statCache = {}
+local function rodStats(id)
+	if statCache[id] then return statCache[id] end
+	local set = ShotLuck.diceFor(id)
+	local mult = ShotLuck.rodLuck(id)
+	local rng = Random.new(7919 + (diceRank[id] or 1))
+	local golden = Mutations.byId("Golden")
+	local giant, anyMut, gold = 0, 0, 0
+	for _ = 1, STAT_SAMPLES do
+		local _, dice = ShotLuck.roll(rng, set)
+		local luck = ShotLuck.zoneLuck(dice * mult, 1)
+		local w = CatchRolls.sizeWeights(luck)
+		local total = 0
+		for _, x in ipairs(w) do total += x end
+		giant += w[#w] / total
+		local none = 1
+		for _, m in ipairs(Mutations.LIST) do
+			none *= 1 - math.min(1, Mutations.chanceOf(m, luck))
+		end
+		anyMut += 1 - none
+		if golden then gold += math.min(1, Mutations.chanceOf(golden, luck)) end
+	end
+	local s = { giant = giant / STAT_SAMPLES, mutation = anyMut / STAT_SAMPLES, golden = gold / STAT_SAMPLES }
+	statCache[id] = s
+	return s
+end
+local function pct(p)
+	local v = (tonumber(p) or 0) * 100
+	local s
+	if v >= 10 then s = string.format("%.0f", v)
+	elseif v >= 1 then s = string.format("%.1f", v)
+	elseif v >= 0.1 then s = string.format("%.2f", v)
+	else s = string.format("%.3f", v) end
+	if s:find("%.") then s = s:gsub("0+$", ""):gsub("%.$", "") end
+	return s .. "%"
+end
+local function addStatLine(card)
+	local line = Instance.new("TextLabel")
+	line.Name = "Chances"
+	line.BackgroundTransparency = 1
+	line.AnchorPoint = Vector2.new(0.5, 0)
+	line.Position = UDim2.new(0.5, 0, 0, 267)
+	line.Size = UDim2.new(1, -16, 0, 26)
+	line.FontFace = FONT
+	line.RichText = true
+	line.TextScaled = true
+	line.TextColor3 = Color3.new(1, 1, 1)
+	line.Text = ""
+	line.ZIndex = 22
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = 22
+	cap.Parent = line
+	local st = Instance.new("UIStroke")
+	st.Color = INK
+	st.Thickness = 2.5
+	st.LineJoinMode = Enum.LineJoinMode.Round
+	st.Parent = line
+	line.Parent = card
+	return line
+end
+local function fillStats(info)
+	if info.statsDone or not info.statLine then return end
+	info.statsDone = true
+	local s = rodStats(info.def.id)
+	info.statLine.Text = ('<font color="#FFB347">Giant %s</font>  ' .. DOT .. '  <font color="#6FE8FF">Mutation %s</font>  ' .. DOT .. '  <font color="#FFD83C">Golden %s</font>')
+		:format(pct(s.giant), pct(s.mutation), pct(s.golden))
+end
+local function addLuckChip(card, mult)
+	local chip = Instance.new("Frame")
+	chip.Name = "RodLuckChip"
+	chip.AnchorPoint = Vector2.new(1, 0)
+	chip.Position = UDim2.new(1, -14, 0, 52)
+	chip.Size = UDim2.fromOffset(104, 32)
+	chip.BackgroundColor3 = Color3.fromRGB(70, 210, 60)
+	chip.ZIndex = 30
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = chip
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(Color3.fromRGB(150, 255, 110), Color3.fromRGB(30, 170, 40))
+	g.Rotation = 90
+	g.Parent = chip
+	local st = Instance.new("UIStroke")
+	st.Color = INK
+	st.Thickness = 2.5
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = chip
+	local t = Instance.new("TextLabel")
+	t.Name = "Text"
+	t.BackgroundTransparency = 1
+	t.Position = UDim2.fromOffset(6, 2)
+	t.Size = UDim2.new(1, -12, 1, -4)
+	t.FontFace = FONT
+	t.TextScaled = true
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.Text = "LUCK x" .. tostring(mult)
+	t.ZIndex = 31
+	local ts = Instance.new("UIStroke")
+	ts.Color = INK
+	ts.Thickness = 2
+	ts.Parent = t
+	t.Parent = chip
+	chip.Parent = card
 end
 
 RunService.Heartbeat:Connect(function()
@@ -333,6 +445,10 @@ for i, def in ipairs(Baits.LIST) do
 	end
 	local diceRow = c:FindFirstChild("LuckRow")
 	if diceRow then fillDice(diceRow, def) end
+	if descLabel then descLabel.Visible = false end
+	local statLine = addStatLine(c)
+	local rodMult = ShotLuck.rodLuck(def.id)
+	if rodMult > 1 then addLuckChip(c, rodMult) end
 	local pill = c:FindFirstChild("RarityPill")
 	if pill then pill.Visible = false end
 	local hue, saturation, value = def.color:ToHSV()
@@ -427,6 +543,7 @@ for i, def in ipairs(Baits.LIST) do
 		holder = holder, card = c, def = def, view = c:FindFirstChild("View"), rays = rays, vel = 0,
 		buy = buy, eq = eq, buyEnabled = buyEnabled, buyText = buyText, eqEnabled = eqEnabled, eqText = eqText,
 		glyph = glyph, luckAmount = c:FindFirstChild("Amount", true) and c.LuckRow.Amount,
+		statLine = statLine,
 	}
 end
 template.Visible = false
@@ -548,6 +665,7 @@ local function pump()
 	while #queue > 0 do
 		local info = table.remove(queue, 1)
 		fill(info)
+		fillStats(info) -- odds are worked out the first time the card comes into view
 		task.wait(LOAD_GAP)
 	end
 	pumping = false

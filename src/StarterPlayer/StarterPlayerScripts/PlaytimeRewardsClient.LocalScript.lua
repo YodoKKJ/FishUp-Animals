@@ -146,7 +146,8 @@ for i,d in ipairs(defs) do
  addRays(card,width,toneOf(d))
  card.GiftIcon.Image=d.Icon or (d.Kind=="Speed" and look.SpeedIcon) or (d.Kind=="Coins" and look.CoinsIcon) or look.DefaultIcon or ""
  if d.Kind=="Coins" then local gs=card.GiftIcon.Size card.GiftIcon.Size=UDim2.fromOffset(math.floor(gs.X.Offset*1.35),math.floor(gs.Y.Offset*1.35)) card.GiftIcon.Position=card.GiftIcon.Position-UDim2.fromOffset(0,math.floor(gs.Y.Offset*0.2)) end
- card.Reward.Text=d.Label or ((d.Kind=="Speed" and "+"..cfg.fmtShort(d.Amount).." XP" or "+"..cfg.fmtMoney(d.Amount)))
+ local amount=Config.AmountFor and Config.AmountFor(d,player) or d.Amount
+ card.Reward.Text=d.Label or ((d.Kind=="Speed" and "+"..cfg.fmtShort(amount).." XP" or "+"..cfg.fmtMoney(amount)))
  card.Visible=true
  card.Parent=list
  Skin.button(card.Claim)

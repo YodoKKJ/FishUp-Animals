@@ -135,6 +135,7 @@ local function build(plr, kind, cA, cB)
 		}))
 	end
 	local light = Instance.new("PointLight")
+	light.Name = "RodAuraLight" -- PerfClient turns it off on phones / low graphics (LowFx)
 	light.Color = cB
 	light.Range = 14
 	light.Brightness = 2

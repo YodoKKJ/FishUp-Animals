@@ -60,9 +60,13 @@ local function bought(kind)
 	return mult, ends
 end
 
+-- weekend event (ReplicatedStorage.EventConfig): x2 money or x2 training on Saturdays and Sundays
+local okEvent, Events = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("EventConfig", 10)) end)
+
 function GlobalBoost.value(kind)
 	if not IS_KIND[kind] then return 1 end
- return multIn(shared, kind) * multIn(here, kind) * (bought(kind))
+	local event = (okEvent and Events) and Events.mult(kind) or 1
+ return multIn(shared, kind) * multIn(here, kind) * (bought(kind)) * event
 end
 
 function GlobalBoost.state()

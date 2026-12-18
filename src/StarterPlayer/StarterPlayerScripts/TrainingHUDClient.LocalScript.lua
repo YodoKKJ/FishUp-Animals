@@ -66,7 +66,8 @@ end
 local function place()
 	local cam = workspace.CurrentCamera
 	local view = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	local k = math.clamp(view.Y / 900, 0.6, 1)
+	-- the 700 px bar must also fit the width (narrow / portrait phones)
+	local k = math.min(math.clamp(view.Y / 900, 0.6, 1), math.max(0.35, (view.X - 40) / 700))
 	if barScale then barScale.Scale = k end
 	stopK = k
 	if stopScale then stopScale.Scale = k * stopMul end

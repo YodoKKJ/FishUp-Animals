@@ -229,11 +229,18 @@ for s, b in pairs(sizeChips) do
 	end)
 end
 
+-- fit the 620x470 panel in the screen area below the top bar (the gui does not ignore the inset)
+local function fitScale()
+	local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+	local inset = game:GetService("GuiService"):GetGuiInset().Y
+	local roomX, roomY = view.X - 24, view.Y - inset - 16
+	return math.clamp(math.min(roomX / 620, roomY / 470), 0.45, 1)
+end
+
 local function setOpen(on)
 	if on == gui.Enabled then return end
 	if on then
-		local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-		local k = math.clamp(math.min(view.X / 680, view.Y / 520), 0.5, 1)
+		local k = fitScale()
 		scale.Scale = k * 0.8
 		gui.Enabled = true
 		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = k }):Play()
@@ -245,6 +252,16 @@ local function setOpen(on)
 end
 
 close.Activated:Connect(function() setOpen(false) end)
+do -- screen rotated / resized while the window is open
+	local function onResize()
+		if gui.Enabled then scale.Scale = fitScale() end
+	end
+	local function watch(cam)
+		if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(onResize) end
+	end
+	watch(workspace.CurrentCamera)
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function() watch(workspace.CurrentCamera) end)
+end
 bus.Event:Connect(function(id)
 	if id == "AutoSell" then setOpen(not gui.Enabled) else setOpen(false) end
 end)

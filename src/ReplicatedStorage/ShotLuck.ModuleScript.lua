@@ -102,8 +102,19 @@ do
 	L.rank.PhoenixRod = 36 -- the only rod with 8 dice (Phoenix dice)
 end
 
--- paid rods are much stronger: an extra luck multiplier on top of their dice (shown as a chip in the reveal)
-L.ROD_LUCK = { VIPRod = 5, PhoenixRod = 50 }
+-- extra luck multiplier on top of the dice (shown as a chip in the reveal): the last coin rods ramp from
+-- x1.1 (Fairy) to x3 (Rainbow Leviathan) so every late rod is clearly better; Diamond = Leviathan; the
+-- paid VIP and Phoenix are far above
+L.ROD_LUCK = { DiamondRod = 3, VIPRod = 8, PhoenixRod = 50 }
+do
+	local n = 0
+	for _, d in ipairs(Guns.LIST) do
+		if not d.robux then
+			n += 1
+			if n >= 22 then L.ROD_LUCK[d.id] = math.floor(3 ^ ((n - 21) / 10) * 100 + 0.5) / 100 end
+		end
+	end
+end
 function L.rodLuck(gunId)
 	return L.ROD_LUCK[gunId or ""] or 1
 end

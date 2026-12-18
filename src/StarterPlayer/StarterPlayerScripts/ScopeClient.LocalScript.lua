@@ -76,6 +76,40 @@ local function paintAuto()
 end
 paintAuto()
 plr:GetAttributeChangedSignal("Pass_AutoFish"):Connect(paintAuto)
+-- layout: bottom-right on wide desktop screens; on phones / narrow screens it goes to the top-right corner,
+-- away from the hint line (bottom centre) and the minigame's A/D touch buttons (bottom corners)
+local autoScale = make("UIScale", { Scale = 1 }, autoBtn)
+local function placeHud()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local vp = cam.ViewportSize
+	local touch = UIS.TouchEnabled and not UIS.KeyboardEnabled
+	local k = math.clamp(vp.Y / 720, touch and 0.8 or 0.7, 1)
+	autoScale.Scale = k
+	local hintRight = vp.X * 0.8 -- the hint is 60% wide, centred
+	if touch or hintRight + 12 > vp.X - 18 - 190 * k then
+		local GuiService = game:GetService("GuiService")
+		local inset = math.max(GuiService:GetGuiInset().Y, GuiService.TopbarInset.Max.Y)
+		autoBtn.AnchorPoint = Vector2.new(1, 0)
+		autoBtn.Position = UDim2.new(1, -14, 0, inset + 10)
+	else
+		autoBtn.AnchorPoint = Vector2.new(1, 1)
+		autoBtn.Position = UDim2.new(1, -18, 0.95, 0)
+	end
+	-- the hint is 3.2% of the screen tall: too small to read on a phone
+	hint.Size = UDim2.new(0.6, 0, 0, math.max(math.floor(vp.Y * 0.032), 18))
+end
+placeHud()
+do
+	local function watch(cam)
+		if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(placeHud) end
+	end
+	watch(workspace.CurrentCamera)
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		watch(workspace.CurrentCamera)
+		placeHud()
+	end)
+end
 autoBtn.Activated:Connect(function()
 	if not autoOwned() then
 		local shop = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("Shop")
