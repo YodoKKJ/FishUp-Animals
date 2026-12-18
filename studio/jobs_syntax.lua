@@ -1,5 +1,7 @@
 return function(log)
 	local list = {
+		game.ServerScriptService.TrainingBonusService,
+		game.StarterPlayer.StarterPlayerScripts.TrainingBonusClient,
 		game.StarterPlayer.StarterPlayerScripts.AutoSellClient,
 		game.ServerScriptService.AutoSellService,
 		game.ServerScriptService.Services.SpeedShopService,

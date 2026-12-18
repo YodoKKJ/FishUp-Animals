@@ -1377,58 +1377,135 @@ local function run(data, ctx, junk)
 		end
 	end
 
-	local finalSil = silhouette(data.zone, data.species)
-	junk.finalSil = finalSil
+	-- The animal shows up for real at the smallest size and grows ONE SIZE AT A TIME up to its real size:
+	-- every step is a hit (pop, wobble, dust, harder camera shake, the size name). Then, if it has a
+	-- mutation, it charges up white and transforms in a burst of the mutation's colour.
+	junk.finalSil = nil
 	junk.sil = {}
 	g.box.Visible = false
-	if finalSil then
-		finalSil:ScaleTo(scaleOf(1))
-		put(finalSil)
-		finalSil.Parent = workspace
-	end
-	ctx.puff(ground + Vector3.new(0, animalH * 0.5, 0), Color3.fromRGB(20, 20, 26), 18, 0.8)
-	hold(0.45)
-	local ticks = nS >= 2 and S.SIZE_TICKS or 0
-	local seq = {}
-	local prev = 1
-	for i = 1, ticks - 1 do
-		local s
-		repeat s = math.random(1, nS) until s ~= prev
-		seq[i] = s
-		prev = s
-	end
-	if ticks >= 2 and seq[ticks - 1] == final then seq[ticks - 1] = final < nS and final + 1 or final - 1 end
-	if ticks >= 1 then seq[ticks] = final end
-	local durs, sum = {}, 0
-	for i = 1, ticks do
-		durs[i] = 1.22 ^ i
-		sum += durs[i]
-	end
-	local cur = 1
-	for i = 1, ticks do
-		local a0, a1 = scaleOf(cur), scaleOf(seq[i])
-		cur = seq[i]
-		Sfx.play("tick")
-		local d = durs[i] / sum * S.SIZE_ROLL_TIME
-		local h0 = os.clock()
-		while true do
-			local dt = RunService.RenderStepped:Wait()
-			local x = math.min(1, (os.clock() - h0) / math.min(d, 0.14))
-			if finalSil then
-				finalSil:ScaleTo(a0 + (a1 - a0) * backOut(x))
-				put(finalSil)
+	local FONT_BIG = Enum.Font.FredokaOne
+	local function sizeLabel(text, colour, big)
+		if not (animal and animal.PrimaryPart) then return end
+		local old = animal:FindFirstChild("RevealLabel")
+		if old then old:Destroy() end
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "RevealLabel"
+		bb.Adornee = animal.PrimaryPart
+		bb.AlwaysOnTop = true
+		bb.LightInfluence = 0
+		bb.Size = UDim2.fromOffset(big and 420 or 300, big and 100 or 72)
+		bb.StudsOffsetWorldSpace = Vector3.new(0, animalH * 0.75 + 1.4, 0)
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, 1)
+		t.Font = FONT_BIG
+		t.TextScaled = true
+		t.Text = text
+		t.TextColor3 = colour or Color3.new(1, 1, 1)
+		local st = Instance.new("UIStroke")
+		st.Thickness = big and 5 or 4
+		st.Color = Color3.fromRGB(20, 14, 30)
+		st.Parent = t
+		local sc = Instance.new("UIScale")
+		sc.Scale = 0
+		sc.Parent = t
+		t.Parent = bb
+		bb.Parent = animal
+		TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.delay(big and 1.4 or 0.75, function()
+			if bb.Parent then
+				TweenService:Create(t, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+				TweenService:Create(st, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+				task.delay(0.3, function() bb:Destroy() end)
 			end
-			orbit(dt)
-			if os.clock() - h0 >= d then break end
-		end
+		end)
 	end
-	hold(0.35)
-	if finalSil then finalSil.Parent = nil end
+	local function centre()
+		return ground + Vector3.new(0, animalH * 0.5, 0)
+	end
+	local start = math.min(final, 2) -- Small: the smallest size that can be fished
 	if animal then
-		animal:ScaleTo(scaleOf(final))
-		if mutDef then pcall(Mutations.apply, animal, data.mutation) end
+		animal:ScaleTo(scaleOf(start))
 		put(animal)
 		animal.Parent = workspace
+		ctx.puff(centre(), Color3.new(1, 1, 1), 22, 0.8, SPARKLE)
+		sizeLabel((Cfg.SIZES[start] and Cfg.SIZES[start].name or "Small"):upper(), SIZE_COLOUR[start])
+	end
+	hold(0.6)
+	for step = start + 1, final do
+		local a0, a1 = scaleOf(step - 1), scaleOf(step)
+		Sfx.play("hit")
+		local h0 = os.clock()
+		local growFor = 0.3
+		while true do
+			local dt = RunService.RenderStepped:Wait()
+			local x = math.min(1, (os.clock() - h0) / growFor)
+			if animal then
+				animal:ScaleTo(a0 + (a1 - a0) * backOut(x))
+				put(animal)
+				local w = (1 - x) * 0.28
+				animal:PivotTo(animal:GetPivot() * CFrame.Angles(0, math.sin(x * 24) * w, math.sin(x * 31) * w * 0.6))
+			end
+			orbit(dt)
+			if x >= 1 then break end
+		end
+		if animal then put(animal) end
+		-- bigger sizes hit harder
+		shake = math.max(shake, 0.3 + 0.18 * (step - 2))
+		ctx.puff(ground + Vector3.new(0, 0.3, 0), Color3.fromRGB(235, 225, 205), 12 + step * 5, math.max(0.5, animalH * 0.09))
+		ctx.puff(centre(), SIZE_COLOUR[step] or GOLD, 16 + step * 4, math.max(0.6, animalH * 0.08), SPARKLE)
+		if step >= 5 then ctx.flashScreen(SIZE_COLOUR[step] or GOLD) end
+		sizeLabel((Cfg.SIZES[step].name):upper() .. "!", SIZE_COLOUR[step], step >= 5)
+		-- the wait grows a little each time: will it grow again?
+		hold(0.38 + 0.1 * (step - start))
+	end
+	if animal and mutDef then
+		-- charge: shaking harder and harder, glowing white
+		local hl = Instance.new("Highlight")
+		hl.FillColor = Color3.new(1, 1, 1)
+		hl.OutlineColor = mutColour
+		hl.FillTransparency = 1
+		hl.OutlineTransparency = 0
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = animal
+		Sfx.play("tick")
+		local h0 = os.clock()
+		local charge = 0.8
+		while true do
+			local dt = RunService.RenderStepped:Wait()
+			local x = math.min(1, (os.clock() - h0) / charge)
+			hl.FillTransparency = 1 - 0.85 * x
+			put(animal)
+			local j = 0.05 + 0.12 * x
+			animal:PivotTo(animal:GetPivot() * CFrame.new((math.random() - 0.5) * j * animalH * 0.3, 0, 0)
+				* CFrame.Angles(0, (math.random() - 0.5) * j, (math.random() - 0.5) * j))
+			shake = math.max(shake, 0.12 * x)
+			orbit(dt)
+			if x >= 1 then break end
+		end
+		-- burst: the colour changes, a spin, a flash of the mutation colour
+		pcall(Mutations.apply, animal, data.mutation)
+		ctx.flashScreen(mutColour)
+		ctx.puff(centre(), mutColour, 70, math.max(0.9, animalH * 0.12), SPARKLE)
+		ctx.puff(centre(), Color3.new(1, 1, 1), 30, math.max(0.7, animalH * 0.1), SPARKLE)
+		shake = math.max(shake, 1)
+		Sfx.play("rare")
+		sizeLabel(mutDef.name:upper() .. "!", mutColour, true)
+		hl.FillColor = mutColour
+		local s0 = os.clock()
+		while true do
+			local dt = RunService.RenderStepped:Wait()
+			local x = math.min(1, (os.clock() - s0) / 0.6)
+			hl.FillTransparency = 0.15 + 0.85 * x
+			put(animal)
+			animal:PivotTo(animal:GetPivot() * CFrame.Angles(0, math.pi * 2 * (1 - (1 - x) ^ 3), 0))
+			orbit(dt)
+			if x >= 1 then break end
+		end
+		hl:Destroy()
+		put(animal)
+	end
+	if animal then
 		local ok, r = pcall(Rig.build, animal)
 		if ok and r then idleRig, idleCF, idle0 = r, animal:GetPivot(), os.clock() + 0.6 end
 	end

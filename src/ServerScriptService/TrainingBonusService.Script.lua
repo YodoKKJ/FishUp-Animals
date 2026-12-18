@@ -43,6 +43,16 @@ local function hide(plr, s)
 	if plr.Parent then remote:FireClient(plr, { Action = "Hide" }) end
 end
 
+-- what one bubble is worth: training reward x the bubble's multiplier x BonusReps (same boosts as the pond)
+local function amountFor(plr, mult)
+	local award = U.award(millLevel(plr))
+		* (_G.SpeedMult and _G.SpeedMult(plr) or 1)
+		* (_G.GlobalBoost and _G.GlobalBoost.value("speed") or 1)
+		* (tonumber(plr:GetAttribute("TrailTrain")) or 1)
+		* math.max(1, tonumber(plr:GetAttribute("IndexBonus")) or 1)
+	return math.max(1, math.floor(award * mult * C.BonusReps))
+end
+
 local function step(plr, t)
 	local s = states[plr]
 	if not training(plr) then
@@ -58,10 +68,11 @@ local function step(plr, t)
 	end
 	if s.offer and t > s.offer.expires then hide(plr, s) end
 	if s.offer or t < s.nextAt then return end
-	local mult = math.floor(rng:NextNumber(C.MinMultiplier, C.MaxMultiplier) * 10 + 0.5) / 10
+	-- only whole numbers: 2x most of the time, 3x a bit rarer (60% / 40%)
+	local mult = rng:NextNumber() < 0.4 and 3 or 2
 	s.offer = { id = Http:GenerateGUID(false), mult = mult, expires = t + C.Lifetime }
 	s.nextAt = t + C.Lifetime + rng:NextNumber(C.MinDelay, C.MaxDelay)
-	remote:FireClient(plr, { Action = "Show", Id = s.offer.id, Multiplier = mult, Expires = s.offer.expires })
+	remote:FireClient(plr, { Action = "Show", Id = s.offer.id, Multiplier = mult, Expires = s.offer.expires, Amount = amountFor(plr, mult) })
 end
 
 remote.OnServerEvent:Connect(function(plr, id)
@@ -73,12 +84,7 @@ remote.OnServerEvent:Connect(function(plr, id)
 	local offer = s.offer
 	if not offer or offer.id ~= id or t > offer.expires then return end
 	s.offer = nil
-	local award = U.award(millLevel(plr))
-		* (_G.SpeedMult and _G.SpeedMult(plr) or 1)
-		* (_G.GlobalBoost and _G.GlobalBoost.value("speed") or 1)
-		* (_G.RebirthMult and _G.RebirthMult(plr) or 1)
-		* (tonumber(plr:GetAttribute("TrailTrain")) or 1)
-	local amount = math.max(1, math.floor(award * offer.mult * C.BonusReps))
+	local amount = amountFor(plr, offer.mult)
 	Training.add(plr, amount)
 	remote:FireClient(plr, { Action = "Claimed", Multiplier = offer.mult, Amount = amount })
 end)
