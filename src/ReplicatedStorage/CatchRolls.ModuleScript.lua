@@ -17,15 +17,15 @@ R.SIZE_FROM = 2
 R.SIZE_WEIGHTS = { 40, 35, 18, 6, 1 } -- Small, Normal, Large, Huge, Giant
 R.SIZE_LUCK_POWER = 0.28 -- Giant gets luck ^ 0.28, the sizes between get a share of it
 
--- secret animals: one per band of zones, not in the index, pay a lot. The chance starts tiny in the first
+-- secret animals (Greek myth, models built by studio/jobs_secret_models.lua): one per band of zones, not in the index, pay a lot. The chance starts tiny in the first
 -- zone of the band and grows zone by zone; the next band starts over (with a new secret).
 R.SECRET_BASE = 1 / 50000
 R.SECRET_STEP = 2.5
 R.SECRET_BANDS = {
-	{ from = 2, to = 6, species = "Wild Secret", color = Color3.fromRGB(80, 230, 120) },
-	{ from = 7, to = 11, species = "Tropic Secret", color = Color3.fromRGB(40, 200, 255) },
-	{ from = 12, to = 16, species = "Ancient Secret", color = Color3.fromRGB(255, 140, 40) },
-	{ from = 17, to = 20, species = "Cosmic Secret", color = Color3.fromRGB(190, 90, 255) },
+	{ from = 2, to = 6, species = "Golden Hind", color = Color3.fromRGB(80, 230, 120) },
+	{ from = 7, to = 11, species = "Hydra", color = Color3.fromRGB(40, 200, 255) },
+	{ from = 12, to = 16, species = "Cerberus", color = Color3.fromRGB(255, 140, 40) },
+	{ from = 17, to = 20, species = "Cosmic Pegasus", color = Color3.fromRGB(190, 90, 255) },
 }
 R.SECRET_BONUS = 1900 -- % extra income: a secret earns 20x a legendary of the same zone and size
 R.SECRET_TIER = 4 -- counts as Legendary for colours and tables
