@@ -633,6 +633,11 @@ function M.run(params, cb)
 			ballPos = a:Lerp(b, f)
 			if t >= 1 then flying = false end
 		end
+		-- ball + trail only show while flying, so they never cover the letter on the key
+		if ball.Visible ~= flying then
+			ball.Visible = flying
+			for _, tr in ipairs(trail) do tr.frame.Visible = flying end
+		end
 		ball.Position = UDim2.fromOffset(ballPos.X, ballPos.Y)
 		local hue = (now * 1.3) % 1
 		ball.BackgroundColor3 = Color3.fromHSV(hue, 0.8, 1)

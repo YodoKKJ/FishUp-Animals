@@ -78,5 +78,10 @@ O jogo também é editado pelo amigo **Trixinho_Dr** (com o Claude dele) via **T
 - Este CLAUDE.md é **compartilhado**: cada Claude atualiza a seção dele e as seções gerais quando aprender algo novo. Nunca apagar o que o outro escreveu sem combinar com os donos.
 - Não commitar segredos (cookies, chaves, tokens). Os `.rbxl` e os FBX grandes ficam fora (ver `.gitignore`).
 
+## Regra de ouro do Team Create (os dois Claudes)
+- Em 17/12/2026 o Studio recebeu **cópias antigas de 10 scripts inteiros** por cima das versões novas (voltaram a animação do treino, o 💪, o Rebirth no menu, a economia antiga etc.). Foi tudo restaurado da main.
+- **Antes de editar ou enviar um script:** `git pull --rebase origin main` **e** `python pull.py <arquivo>` (baixa a versão atual do Studio). Nunca enviar pro Studio (push) um arquivo do `src/` que não foi atualizado agora há pouco.
+- Pra conferir se o Studio está igual à main: baixar os scripts com `pull.py` e olhar `git diff -w --ignore-cr-at-eol`. Objetos (botões, placas, secretos): `studio/jobs_audit_objects.lua`.
+
 ## Divisão com o amigo
 Combinado: este Claude cuida da pesca, do mapa, das varas e do servidor. O Claude do amigo pega o resto. Em Team Create, o último a salvar um script vence; avisar antes de mexer no mesmo arquivo.
