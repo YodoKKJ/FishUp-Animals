@@ -125,6 +125,7 @@ bigButton("Boost", function()
 	if bus then bus:Fire("RobuxShop", "SERVER") end
 end)
 bigButton("MyPets", function() openPanel("ActivePets") end)
+bigButton("AutoSell", function() openPanel("AutoSell") end) -- AutoSellClient
 
 notifyAlert("DailyGroup", "Daily")
 notifyAlert("PlaytimeGroup", "Playtime")

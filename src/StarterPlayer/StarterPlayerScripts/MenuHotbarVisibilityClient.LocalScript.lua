@@ -11,6 +11,7 @@ require(RS.Shared:WaitForChild("MenuHotbarVisibility")).Start(playerGui,{
   {"BaitShopGui","BaitShop"},
   {"PetIndexGui","Index"},
    {"SettingsPanel","Settings"},
+  {"AutoSellGui","Panel"},
   {"GamePanels","FreeRewards"},
   {"ActivePetsGui","ActivePets"},
   {"AdminPanel","Admin"},

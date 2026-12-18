@@ -14,7 +14,9 @@ end
 local Money = require(RS:WaitForChild("MonetizationConfig"))
 local PASSES = {
 	{ key = "Money2",  name = "x2 Money",  blurb = "Get x2 Money!",   icon = "cash", tint = "gold" },
-	{ key = "Luck2",   name = "x2 Luck",   blurb = "Get x2 Luck!",    icon = "luck", tint = "green" },
+	{ key = "Lucky",      name = "Lucky",       blurb = "x1.5 Luck on every catch!", icon = "luck", tint = "green" },
+	{ key = "SuperLucky", name = "Super Lucky", blurb = "x2.5 Luck on every catch!", icon = "luck", tint = "gold" },
+	{ key = "AutoFish",   name = "Auto Fish",   blurb = "Fishes by itself: PERFECT casts, never loses a fight!", icon = "cash", tint = "green" },
 }
 for _, p in ipairs(PASSES) do
 	local m = Money.GAME_PASSES[p.key] or {}

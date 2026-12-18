@@ -78,6 +78,17 @@ local function rollHit(zone, tier, luck, minSize)
 	return size, math.max(1, math.floor(1 / math.max(c, 1e-9) + 0.5))
 end
 
+-- luck passes (MonetizationConfig.GAME_PASSES): they multiply together
+local MoneyCfg = require(RS:WaitForChild("MonetizationConfig"))
+local function passLuck(plr)
+	local m = 1
+	for _, key in ipairs({ "Lucky", "SuperLucky" }) do
+		local p = MoneyCfg.GAME_PASSES[key]
+		if p and plr:GetAttribute("Pass_" .. key) == true then m *= tonumber(p.luck) or 1 end
+	end
+	return m
+end
+
 local function speciesByTier(zone)
 	local lib = workspace:FindFirstChild("AnimalLibrary")
 	local folder = lib and lib:FindFirstChild("Zone" .. zone)
@@ -353,7 +364,7 @@ local function throw(plr, hit)
 	else
 		faces, diceLuck = ShotLuck.roll(rng, set)
 	end
-	local pass = plr:GetAttribute("Pass_Luck2") == true and (T.LUCK_PASS or 2) or 1
+	local pass = passLuck(plr)
 	local lucky = hit.castLuck or 1
 	-- dice luck decides size and mutation; the bait already decided which animal it is (see hook)
 	local rodId = plr:GetAttribute("Rod")
@@ -442,7 +453,32 @@ local function throw(plr, hit)
 			local prof = P and P.get(plr)
 			if prof and not prof.FirstCatchDone then prof.FirstCatchDone = true end
 		end
-		if tryGrant() then
+		-- Auto Sell: sold on the spot if the player's rules say so (never secrets or the first catch)
+		local function autoSell()
+			if secret or (pre and pre.first) or not (_G.AutoSell and _G.AutoSell.shouldSell(plr, tier, size, mutation)) then
+				return false
+			end
+			local P = _G.Profile
+			if not P then return false end
+			local Sell = require(RS:WaitForChild("SellConfig"))
+			local price = Sell.price(zone, tier, size, Mutations.luckOf(mutation))
+			P.set(plr, "Coins", (P.value(plr, "wallet", "Coins") or 0) + price)
+			-- the index still counts it
+			local list = {}
+			for _, names in pairs(speciesByTier(zone)) do
+				for _, n in ipairs(names) do table.insert(list, n) end
+			end
+			table.sort(list)
+			local slot = table.find(list, species)
+			if slot and _G.PetIndex and _G.PetIndex.discover then pcall(_G.PetIndex.discover, plr, zone, slot) end
+			local mut = Mutations.byId(mutation)
+			_G.AutoSell.notify(plr, ("Auto sold %s%s %s for %s"):format(mut and (mut.name .. " ") or "", Cfg.SIZES[size].name,
+				tostring(species), Cfg.fmtMoney(price)))
+			return true
+		end
+		if autoSell() then
+			markSeen()
+		elseif tryGrant() then
 			markSeen()
 		else
 			task.spawn(function()
@@ -643,7 +679,7 @@ local function hook(plr)
 	local faces, diceLuck = ShotLuck.roll(rng, set)
 	local food = Foods.byId(plr:GetAttribute("Food") or "")
 	local bonus = food and tonumber(food.luck) or 1
-	local pass = plr:GetAttribute("Pass_Luck2") == true and (T.LUCK_PASS or 2) or 1
+	local pass = passLuck(plr)
 	local lucky = c.grade and c.grade.luck or 1
 	-- WHICH animal comes is the bait's job (and the secret's tiny chance); the dice only make it bigger/shinier
 	local byTier = speciesByTier(c.zone)

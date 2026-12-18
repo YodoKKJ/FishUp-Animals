@@ -34,7 +34,7 @@ local function make(class, props, parent)
 end
 local gui = make("ScreenGui", { Name = "FishingHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false }, pg)
 local status = make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.4, 0.045),
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.5, 0.055),
 	BackgroundTransparency = 1, Font = FONT, TextScaled = true, TextColor3 = WHITE, Text = "",
 }, gui)
 make("UIStroke", { Thickness = 4, Color = Cfg.OUTLINE }, status)
@@ -49,6 +49,43 @@ local hint = make("TextLabel", {
 }, gui)
 make("UIStroke", { Thickness = 3, Color = Cfg.OUTLINE }, hint)
 
+-- ===== Auto Fish (game pass; free to try in Studio) =====
+local autoOn = false
+local function autoOwned()
+	return plr:GetAttribute("Pass_AutoFish") == true or RunService:IsStudio()
+end
+local function autoActive()
+	return autoOn and autoOwned()
+end
+local autoBtn = make("TextButton", {
+	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 0.95, 0), Size = UDim2.fromOffset(190, 52),
+	BackgroundColor3 = Color3.fromRGB(110, 115, 135), Font = FONT, TextSize = 22, TextColor3 = WHITE, Text = "AUTO FISH: OFF",
+	AutoButtonColor = true,
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 14) }, autoBtn)
+make("UIStroke", { Thickness = 3, Color = Cfg.OUTLINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, autoBtn)
+make("UIStroke", { Thickness = 2, Color = Cfg.OUTLINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, autoBtn)
+local function paintAuto()
+	if not autoOwned() then
+		autoBtn.Text = "AUTO FISH"
+		autoBtn.BackgroundColor3 = Color3.fromRGB(255, 170, 30)
+	else
+		autoBtn.Text = autoOn and "AUTO FISH: ON" or "AUTO FISH: OFF"
+		autoBtn.BackgroundColor3 = autoOn and Color3.fromRGB(70, 220, 90) or Color3.fromRGB(110, 115, 135)
+	end
+end
+paintAuto()
+plr:GetAttributeChangedSignal("Pass_AutoFish"):Connect(paintAuto)
+autoBtn.Activated:Connect(function()
+	if not autoOwned() then
+		local shop = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("Shop")
+		if shop then shop:FireServer("buy", "AutoFish") end
+		return
+	end
+	autoOn = not autoOn
+	paintAuto()
+end)
+
 local function device()
 	local last = UIS:GetLastInputType()
 	if last.Name:find("Gamepad") then return "pad" end
@@ -56,8 +93,8 @@ local function device()
 	return "keys"
 end
 local HINTS = {
-	idle = { keys = "SPACE to leave", touch = "", pad = "B to leave" },
-	waiting = { keys = "CLICK to reel in", touch = "TAP to reel in", pad = "RT to reel in" },
+	idle = { keys = "Hold CLICK to charge, release to cast  |  SPACE to leave", touch = "Hold the screen to charge, release to cast", pad = "Hold RT to charge, release to cast  |  B to leave" },
+	waiting = { keys = "Wait for the  !  then CLICK fast  |  click now to reel in", touch = "Wait for the  !  then TAP fast", pad = "Wait for the  !  then press RT" },
 }
 local function paintHint(kind)
 	local h = HINTS[kind]
@@ -117,7 +154,8 @@ end
 local function standCF()
 	if info and typeof(info.to) == "CFrame" then
 		local toP = info.to.Position
-		return CFrame.lookAt(toP + Vector3.new(4, 8.5, 12.5), toP + Vector3.new(0, -5, -40))
+		-- 3/4 view from behind-right: the angler's two hands on the rod and the water both in frame
+		return CFrame.lookAt(toP + Vector3.new(7.5, 6, 8.5), toP + Vector3.new(-4, -5, -40))
 	end
 	return workspace.CurrentCamera.CFrame
 end
@@ -163,18 +201,13 @@ end
 local function setState(s)
 	st = s
 	gui.Enabled = s ~= "off" and s ~= "catch"
-	zoneLabel.Visible = false
-	if s == "idle" then
-		Fx.bar.show()
-		Fx.bar.idle()
-	elseif s ~= "charging" then
-		Fx.bar.hide()
-	end
+	zoneLabel.Visible = s == "idle" or s == "charging"
+	if s ~= "charging" then Fx.bar.hide() end
 	if s ~= "bite" then Fx.alarm.hide() end
-	if s == "idle" then setStatus("", "idle")
-	elseif s == "charging" then setStatus("", nil)
+	if s == "idle" then setStatus("HOLD TO CAST!", "idle")
+	elseif s == "charging" then setStatus("", "idle")
 	elseif s == "casting" then setStatus("", nil)
-	elseif s == "waiting" then setStatus("", "waiting")
+	elseif s == "waiting" then setStatus("WAITING FOR A BITE...", "waiting")
 	elseif s == "bite" or s == "fight" then setStatus("", nil)
 	end
 end
@@ -182,7 +215,12 @@ end
 local function resetPose()
 	FishRig.clearPose()
 	FishRig.setLoad(Cfg.ROD_REST_LOAD, 0)
+	FishRig.castWind = 0
 end
+
+-- cast camera: swings around the angler and then chases the bobber until it hits the water
+local castCam -- { t0, pos, look, power }
+local fovBias, camRoll = 0, 0
 
 local function goIdle()
 	clearBobber()
@@ -233,17 +271,24 @@ local function release()
 	if head then Fx.grade.show(head, zone) end
 	Sfx.play(zone.luck > 1 and "success" or "shot")
 	remote:FireServer("cast", power)
-	-- swing: rod forward, body lunges, a small camera punch
+	-- swing: both hands throw the rod forward (ThrowClient reads castT0/castPower), body lunges;
+	-- the stronger the charge, the harder and faster the throw
+	FishRig.castWind = 0
+	FishRig.castPower = power
+	FishRig.castT0 = os.clock()
 	FishRig.set("windup", 0)
 	FishRig.lunge()
-	FishRig.tiltFlick(-Cfg.SWING_FORWARD_DEG, Cfg.SWING_TIME, 0.45)
-	fovPunch = 3
+	FishRig.tiltFlick(-Cfg.SWING_FORWARD_DEG * (0.5 + 0.6 * power), Cfg.SWING_TIME, 0.5)
+	fovPunch = 1.5 + 2.5 * power
+	castCam = { t0 = os.clock(), pos = camPos, look = camLook, power = power }
 	-- the bobber leaves halfway through the swing toward where we expect it to land
-	predicted = Vector3.new(1500, tonumber((zoneAt(castZ(power)) or {}).y) or -1, castZ(power))
+	local standX = (info and typeof(info.to) == "CFrame") and math.clamp(info.to.Position.X, 1462, 1538) or 1500
+	predicted = Vector3.new(standX, tonumber((zoneAt(castZ(power)) or {}).y) or -1, castZ(power))
 	land = nil
 	castFlight = nil
 	setState("casting")
-	task.delay(Cfg.SWING_RELEASE_DELAY, function()
+	-- the line leaves while the rod is coming forward (a hard throw gets there sooner)
+	task.delay(Cfg.SWING_RELEASE_DELAY * (1.15 - 0.3 * power), function()
 		if st ~= "casting" then return end
 		castFrom = rodTipPos() or predicted
 		castT0 = os.clock()
@@ -298,6 +343,19 @@ local function fight(data)
 	FishRig.setLoad(Cfg.ROD_STRAIN_LOAD, 1)
 	FishRig.tiltTo(-6, 0.2)
 	local zone = tonumber(data.zone) or 1
+	if autoActive() then
+		for _ = 1, math.max(1, tonumber(data.keys) or 3) do
+			task.wait(0.45)
+			if st ~= "fight" then return end
+			if land then Fx.splash(land, 1.3) end
+			FishRig.yank(0.6)
+			FishRig.kick(-6)
+			Sfx.play("success")
+		end
+		remote:FireServer("landed", true)
+		st = "landing"
+		return
+	end
 	local ok = Minigame.run({
 		keys = data.keys, window = data.window,
 		accent = ACCENT[math.clamp(math.ceil(zone / 5), 1, 4)],
@@ -385,8 +443,9 @@ RunService:BindToRenderStep("FishingCamera", Enum.RenderPriority.Camera.Value + 
 	if st == "off" then
 		if ready and info and plr:GetAttribute("ShotScene") ~= true then
 			goIdle()
-			local s = standCF()
-			camPos, camLook = s.Position, s.Position + s.LookVector * 20
+			-- glide from wherever the draw camera ended (no cut): the follow lerp below takes it to the stand shot
+			local c = workspace.CurrentCamera.CFrame
+			camPos, camLook = c.Position, c.Position + c.LookVector * 20
 		end
 		return
 	end
@@ -413,10 +472,58 @@ RunService:BindToRenderStep("FishingCamera", Enum.RenderPriority.Camera.Value + 
 			Fx.bar.set(power)
 			FishRig.set("windup", 0.25 + 0.75 * power)
 			FishRig.setTilt(Cfg.ROD_TILT_DEG + Cfg.CHARGE_TILT_DEG * power)
+			-- the rod goes back over the shoulder as far as the charge
+			FishRig.castWind = power
 			wantPos += s.LookVector * -1.5 * power + Vector3.new(0, 0.8 * power, 0)
 		end
 		local zi, zn = zoneAt(castZ(st == "charging" and power or 1))
 		zoneLabel.Text = zi and ((st == "charging" and "LANDS IN: " or "REACH: ") .. ("ZONE %d  %s"):format(zn, string.upper(zi.name or ""))) or ""
+	end
+
+	-- cast camera: from over the shoulder it swings around the angler (rising), then glides after the
+	-- bobber and frames the splash; handheld sway, a little roll, FOV breathing, a kick scaled by power
+	local casting = st == "casting" and castCam and info and typeof(info.to) == "CFrame"
+	if casting then
+		local e = now - castCam.t0
+		local pw = castCam.power or 0.5
+		local flight = castFlight or 1.6
+		local total = Cfg.SWING_RELEASE_DELAY + flight
+		local u = math.clamp(e / total, 0, 1)
+		local su = u * u * (3 - 2 * u)
+		local toP = info.to.Position
+		local C = toP + Vector3.new(0, 2.4, 0)
+		local bob = (bobber and bobRoot and bobRoot.Position) or rodTipPos() or C
+		-- orbit: behind-right -> right side, a bit wider and higher as it goes
+		local ang = math.rad(20 + 75 * su)
+		local r = 8.5 + 5 * su
+		local orbit = C + Vector3.new(math.sin(ang) * r, 2.2 + 4.5 * su, math.cos(ang) * r)
+		-- chase: behind and to the side of the bobber, so the landing is framed
+		local flatD = Vector3.new(bob.X - C.X, 0, bob.Z - C.Z)
+		local fwd = flatD.Magnitude > 0.5 and flatD.Unit or Vector3.new(0, 0, -1)
+		local chase = bob - fwd * 15 + Vector3.new(6, 6.5, 0)
+		local k = math.clamp((e - Cfg.SWING_RELEASE_DELAY - 0.35) / math.max(0.5, flight * 0.85), 0, 1)
+		k = k * k * (3 - 2 * k)
+		local P = orbit:Lerp(chase, k)
+		local L = C:Lerp(bob, math.clamp(k * 1.2, 0, 1))
+		-- handheld sway, plus a short shake on the throw (stronger with more power)
+		P += Vector3.new(math.sin(e * 2.1) * 0.15, math.sin(e * 2.9 + 1) * 0.1, math.cos(e * 1.6) * 0.12)
+		local sh = e - 0.25
+		if sh > 0 and sh < 0.5 then
+			local amp = math.exp(-7 * sh) * (0.05 + 0.15 * pw) * math.min(1, sh / 0.05)
+			P += Vector3.new(math.sin(sh * 24) * amp, math.cos(sh * 19) * amp * 0.7, 0)
+		end
+		-- ease in from wherever the camera was when the button was let go
+		local ein = math.clamp(e / 0.45, 0, 1)
+		ein = ein * ein * (3 - 2 * ein)
+		wantPos = (castCam.pos or P):Lerp(P, ein)
+		wantLook = (castCam.look or L):Lerp(L, ein)
+		follow = 40
+		local wantRoll = math.rad(4 + 3 * pw) * math.sin(math.pi * math.clamp(e / (total * 0.8), 0, 1))
+		camRoll += (wantRoll - camRoll) * (1 - math.exp(-10 * dt))
+		fovBias += (5 * math.sin(math.pi * u) - fovBias) * (1 - math.exp(-10 * dt))
+	else
+		camRoll *= math.exp(-6 * dt)
+		fovBias *= math.exp(-6 * dt)
 	end
 
 	local target = land or predicted
@@ -429,8 +536,10 @@ RunService:BindToRenderStep("FishingCamera", Enum.RenderPriority.Camera.Value + 
 		placeBobber(p, CFrame.Angles(now * 8, 0, now * 3))
 		local flat = Vector3.new(d.X, 0, d.Z)
 		flat = flat.Magnitude > 0.1 and flat.Unit or Vector3.new(0, 0, -1)
-		wantPos, wantLook = p - flat * 18 + Vector3.new(0, 8, 0), p + flat * 10
-		follow = 8
+		if not casting then
+			wantPos, wantLook = p - flat * 18 + Vector3.new(0, 8, 0), p + flat * 10
+			follow = 8
+		end
 		lineCurve += (3 + d.Magnitude * 0.05 - lineCurve) * (1 - math.exp(-8 * dt))
 		if t >= 1 and land then
 			Fx.splash(land, 0.9)
@@ -492,8 +601,8 @@ RunService:BindToRenderStep("FishingCamera", Enum.RenderPriority.Camera.Value + 
 	fovPunch *= math.exp(-14 * dt)
 	camPos = camPos and camPos:Lerp(wantPos, math.min(1, dt * follow)) or wantPos
 	camLook = camLook and camLook:Lerp(wantLook, math.min(1, dt * follow)) or wantLook
-	if camPos and camLook then cam.CFrame = CFrame.lookAt(camPos, camLook) end
-	cam.FieldOfView += (70 + fovPunch - cam.FieldOfView) * math.min(1, dt * 12)
+	if camPos and camLook then cam.CFrame = CFrame.lookAt(camPos, camLook) * CFrame.Angles(0, 0, camRoll) end
+	cam.FieldOfView += (70 + fovPunch + fovBias - cam.FieldOfView) * math.min(1, dt * 12)
 end)
 
 plr.CharacterAdded:Connect(function()
@@ -501,4 +610,31 @@ plr.CharacterAdded:Connect(function()
 	clearBobber()
 	resetPose()
 	setState("off")
+end)
+
+-- Auto Fish: charge to PERFECT and cast, hook on the bite (the fight is handled in fight())
+task.spawn(function()
+	local idleSince = 0
+	while true do
+		task.wait(0.15)
+		if autoActive() then
+			if st == "idle" then
+				idleSince = idleSince > 0 and idleSince or os.clock()
+				if os.clock() - idleSince > 0.6 then
+					idleSince = 0
+					press()
+					-- start the bar half way so it tops out ~0.6 s later
+					chargeT0 = os.clock() - Cfg.CHARGE_PERIOD * 0.5
+				end
+			else
+				idleSince = 0
+			end
+			if st == "charging" and power >= 0.97 then
+				release()
+			elseif st == "bite" then
+				task.wait(0.25)
+				if st == "bite" then press() end
+			end
+		end
+	end
 end)

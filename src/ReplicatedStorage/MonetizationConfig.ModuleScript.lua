@@ -6,12 +6,16 @@ M.GAME_PASSES = {
     -- price here is only what the game shows: set the same price on the pass page in the Creator Hub
     -- offerPassId: a twin pass 5% cheaper, sold only from the offer banner (OfferPopupClient). 0 = not made yet
     Money2  = { passId = 2114573735, price = 120, offerPassId = 0, offerPrice = 114 },
-    Luck2   = { passId = 2113621831, price = 399 },
+    -- luck passes multiply together (Lucky x1.5, Super Lucky x2.5 -> x3.75 with both)
+    Lucky      = { passId = 2113621831, price = 150, luck = 1.5 }, -- TODO (owner): still the template's x2 Luck pass
+    SuperLucky = { passId = 0, price = 350, luck = 2.5 },
+    -- casts at PERFECT, hooks and wins the fight by itself (free to try in Studio)
+    AutoFish   = { passId = 0, price = 250 },
 }
 
 M.GIFT_PASS_PRODUCTS = {
     Money2  = { productId = 3742094984, price = 120 },
-    Luck2   = { productId = 3742094986, price = 399 },
+    Lucky   = { productId = 3742094986, price = 150 },
 }
 
 -- VIP game pass (gives the golden VIP Rod). Put the pass id here after creating it in the Creator Hub.
