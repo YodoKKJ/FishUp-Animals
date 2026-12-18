@@ -3,27 +3,26 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local M = {}
 
 M.GAME_PASSES = {
-    Money2  = { passId = 2114573735, price = 399 },
+    -- price here is only what the game shows: set the same price on the pass page in the Creator Hub
+    Money2  = { passId = 2114573735, price = 120 },
     Luck2   = { passId = 2113621831, price = 399 },
 }
 
 M.GIFT_PASS_PRODUCTS = {
-    Money2  = { productId = 3742094984, price = 399 },
+    Money2  = { productId = 3742094984, price = 120 },
     Luck2   = { productId = 3742094986, price = 399 },
 }
 
 -- VIP game pass (gives the golden VIP Rod). Put the pass id here after creating it in the Creator Hub.
 M.VIP_PASS_ID = 0
 
+-- Training passes, bought in order (each one shows up after the previous): x2 -> x3 -> x4 -> x5.
+-- TODO (owner): these pass ids are still the template's; create our own passes with these prices.
 M.SPEED_PASS_TIERS = {
-    { mult =   2, price =   19, passId = 2114375896, giftProductId = 3742094990 },
-    { mult =   4, price =   29, passId = 2113591706, giftProductId = 3742094997 },
-    { mult =   8, price =   59, passId = 2113935797, giftProductId = 3742095000 },
-    { mult =  16, price =   99, passId = 2114327734, giftProductId = 3742095004 },
-    { mult =  32, price =  199, passId = 2114713758, giftProductId = 3742095011 },
-    { mult =  64, price =  399, passId = 2114941908, giftProductId = 3742095014 },
-    { mult = 128, price =  799, passId = 2113929746, giftProductId = 3742095018 },
-    { mult = 256, price = 1499, passId = 2113211830, giftProductId = 3742095025 },
+    { mult = 2, price =  19, passId = 2114375896, giftProductId = 3742094990 },
+    { mult = 3, price =  49, passId = 2113591706, giftProductId = 3742094997 },
+    { mult = 4, price =  99, passId = 2113935797, giftProductId = 3742095000 },
+    { mult = 5, price = 199, passId = 2114327734, giftProductId = 3742095004 },
 }
 
 M.SPEED_PACKS = {

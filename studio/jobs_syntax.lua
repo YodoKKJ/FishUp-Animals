@@ -1,5 +1,7 @@
 return function(log)
 	local list = {
+		game.ReplicatedStorage.MonetizationConfig,
+		game.StarterPlayer.StarterPlayerScripts.OfferPopupClient,
 		game.StarterPlayer.StarterPlayerScripts.TrainingHUDClient,
 		game.ServerScriptService.Services.OfflineEarningsService,
 		game.ServerScriptService.Training,

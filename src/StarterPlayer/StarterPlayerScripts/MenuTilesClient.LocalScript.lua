@@ -244,10 +244,7 @@ local function setTraining(on)
 		if moneyScale then TweenService:Create(moneyScale, IN, { Scale = 1 }):Play() end
 	end)
 end
-plr:GetAttributeChangedSignal("OnTreadmill"):Connect(function()
-	setTraining(plr:GetAttribute("OnTreadmill") == true)
-end)
-setTraining(plr:GetAttribute("OnTreadmill") == true)
+-- (the money tile no longer turns into the training offer: x2..x5 Training has its own tile, see below)
 
 do
 	local QUICK = TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -292,6 +289,102 @@ moneyFace.Activated:Connect(function()
 	local remotes = RS:FindFirstChild("Remotes")
 	local shop = remotes and remotes:FindFirstChild("Shop")
 	if shop then shop:FireServer("buy", "Money2") end
+end)
+
+-- x2 -> x5 Training: its own tile, always on screen, showing the next pass you can buy
+local trainGroup = tiles:FindFirstChild("TrainGroup")
+local trainOpen -- true while there is still a training pass to buy
+if trainGroup then
+	local face = trainGroup:WaitForChild("Training")
+	local icon = trainGroup:FindFirstChild("TrainIcon")
+	local cap = trainGroup:FindFirstChild("Caption")
+	local row = trainGroup:FindFirstChild("Price")
+	local ptext = row and row:FindFirstChild("Text")
+	local rbx = row and row:FindFirstChild("Robux")
+	local scale = trainGroup:FindFirstChildOfClass("UIScale")
+	local pic = require(RS:WaitForChild("GameConfig")).STRENGTH_ICON or ""
+	if icon and pic ~= "" then icon.Image = pic end
+	shadeTile(face, TRAIN_TOP, TRAIN_BOTTOM)
+	local rim = face:FindFirstChild("TileBorder") and face.TileBorder:FindFirstChild("TileRim")
+	if rim then rim.BackgroundColor3 = TRAIN_RIM end
+	local light = rim and rim:FindFirstChild("TileFill") and rim.TileFill:FindFirstChild("LightRim")
+	if light then light.Color = TRAIN_RIM end
+	local rays = trainGroup:FindFirstChild("Rays")
+	local glow = trainGroup:FindFirstChild("Glow")
+	local function paint()
+		local nxt = nextSpeedTier()
+		local have = tonumber(plr:GetAttribute("SpeedMult")) or 1
+		trainOpen = nxt ~= nil
+		if cap then cap.Text = "x" .. tostring(nxt and nxt.mult or have) .. " Training" end
+		if nxt then
+			local sale = (tonumber(nxt.passId) or 0) > 0
+			if ptext then ptext.Text = sale and ("ONLY " .. tostring(nxt.price or 0)) or "Soon" end
+			if rbx then rbx.Visible = sale end
+		else
+			if ptext then ptext.Text = "MAX" end
+			if rbx then rbx.Visible = false end
+		end
+		if rays then rays.Visible = trainOpen end
+		if glow then glow.Visible = trainOpen end
+	end
+	paint()
+	plr:GetAttributeChangedSignal("SpeedMult"):Connect(paint)
+	local QUICK = TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local function lift(k)
+		if scale then TweenService:Create(scale, QUICK, { Scale = k }):Play() end
+	end
+	face.MouseEnter:Connect(function()
+		shadeTile(face, TRAIN_TOP:Lerp(WHITE, 0.18), TRAIN_BOTTOM:Lerp(WHITE, 0.10))
+		lift(1.04)
+	end)
+	face.MouseLeave:Connect(function()
+		shadeTile(face, TRAIN_TOP, TRAIN_BOTTOM)
+		lift(1)
+	end)
+	face.MouseButton1Down:Connect(function() lift(0.97) end)
+	face.MouseButton1Up:Connect(function() lift(1) end)
+	face.Activated:Connect(function()
+		local nxt = nextSpeedTier()
+		if not nxt then
+			say("You have the best Training pass!", Color3.fromRGB(90, 230, 80))
+			return
+		end
+		if (tonumber(nxt.passId) or 0) <= 0 then
+			say("Coming soon!", Color3.fromRGB(255, 255, 255))
+			return
+		end
+		local remotes = RS:FindFirstChild("Remotes")
+		local shop = remotes and remotes:FindFirstChild("Shop")
+		if shop then shop:FireServer("buy", "SpeedPass") end
+	end)
+	RunService.RenderStepped:Connect(function()
+		if rays and rays.Visible then rays.Rotation = (os.clock() * 14) % 360 end
+	end)
+end
+
+-- every few seconds the offers you don't have yet jump and wiggle a little, so they catch the eye
+task.spawn(function()
+	local UP = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local DOWN = TweenInfo.new(0.35, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out)
+	local function bounce(group)
+		local sc = group and group:FindFirstChildOfClass("UIScale")
+		if not sc then return end
+		TweenService:Create(sc, UP, { Scale = 1.14 }):Play()
+		for _, n in ipairs({ "Money", "Training" }) do
+			local f = group:FindFirstChild(n)
+			if f then
+				TweenService:Create(f, UP, { Rotation = 6 }):Play()
+				task.delay(0.14, function() TweenService:Create(f, DOWN, { Rotation = 0 }):Play() end)
+			end
+		end
+		task.delay(0.14, function() TweenService:Create(sc, DOWN, { Scale = 1 }):Play() end)
+	end
+	while true do
+		task.wait(5)
+		if not owned() then bounce(moneyGroup) end
+		task.wait(0.6)
+		if trainOpen then bounce(trainGroup) end
+	end
 end)
 
 
