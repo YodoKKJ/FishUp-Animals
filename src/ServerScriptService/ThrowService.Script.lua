@@ -356,10 +356,14 @@ local function throw(plr, hit)
 	local pass = plr:GetAttribute("Pass_Luck2") == true and (T.LUCK_PASS or 2) or 1
 	local lucky = hit.castLuck or 1
 	-- dice luck decides size and mutation; the bait already decided which animal it is (see hook)
-	local raw = diceLuck * pass * lucky
+	local rodId = plr:GetAttribute("Rod")
+	local rodMult = ShotLuck.rodLuck(rodId) -- paid rods (VIP, Phoenix) multiply the dice
+	local raw = diceLuck * pass * lucky * rodMult
 	local luck = ShotLuck.zoneLuck(raw, zone)
-	local shot = { dice = set, faces = faces, diceLuck = diceLuck, ammo = 1, pass = pass, lucky = lucky, castGrade = hit.castGrade, raw = raw, eff = luck }
-	local nMults = (pass > 1.001 and 1 or 0) + (lucky > 1.001 and 1 or 0)
+	local rodDef = Rods and Rods.byId(rodId)
+	local shot = { dice = set, faces = faces, diceLuck = diceLuck, ammo = 1, pass = pass, lucky = lucky, castGrade = hit.castGrade, raw = raw, eff = luck,
+		rod = rodMult, rodName = rodDef and rodDef.name or nil }
+	local nMults = (pass > 1.001 and 1 or 0) + (lucky > 1.001 and 1 or 0) + (rodMult > 1.001 and 1 or 0)
 	local release = ShotLuck.releaseFor(#set, nMults)
 	plr:SetAttribute("ShotPathZ", land.Z)
 	local flight = math.clamp(T.SHOT_FLIGHT_BASE + dist * T.SHOT_FLIGHT_PER_STUD, T.SHOT_FLIGHT_MIN, T.SHOT_FLIGHT_MAX)

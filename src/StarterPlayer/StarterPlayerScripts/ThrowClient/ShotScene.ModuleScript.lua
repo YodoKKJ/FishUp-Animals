@@ -485,6 +485,7 @@ local function run(data, ctx, junk)
 	local nD = #set
 	local multLines = {}
 	if (tonumber(shot.ammo) or 1) > 1.001 then table.insert(multLines, { ("BAIT x%.2f"):format(shot.ammo), shot.ammo }) end
+	if (tonumber(shot.rod) or 1) > 1.001 then table.insert(multLines, { ("%s x%g"):format(tostring(shot.rodName or "ROD"):upper(), shot.rod), shot.rod }) end
 	if (tonumber(shot.pass) or 1) > 1.001 then table.insert(multLines, { ("PASS x%g"):format(shot.pass), shot.pass }) end
 	if (tonumber(shot.lucky) or 1) > 1.001 then table.insert(multLines, { ((shot.castGrade and tostring(shot.castGrade):gsub("!", "") or "LUCKY") .. " CAST x%g"):format(shot.lucky), shot.lucky }) end
 	local sweep = ShotLuck.sweep(nD)

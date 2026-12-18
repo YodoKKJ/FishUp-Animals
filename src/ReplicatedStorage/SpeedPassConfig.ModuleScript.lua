@@ -23,6 +23,7 @@ end
 function SpeedPass.byPassId(id)
     for _, t in ipairs(SpeedPass.TIERS) do
         if (t.passId or 0) > 0 and t.passId == id then return t end
+        if (t.offerPassId or 0) > 0 and t.offerPassId == id then return t end
     end
     return nil
 end

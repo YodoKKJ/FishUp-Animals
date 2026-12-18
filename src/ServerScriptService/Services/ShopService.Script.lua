@@ -20,6 +20,7 @@ for _, p in ipairs(PASSES) do
 	local m = Money.GAME_PASSES[p.key] or {}
 	p.passId = tonumber(m.passId) or 0
 	p.price = tonumber(m.price) or 0
+	p.offerPassId = tonumber(m.offerPassId) or 0 -- 5%-off twin, sold from the offer banner
 	local g = (Money.GIFT_PASS_PRODUCTS or {})[p.key] or {}
 	p.giftProductId = tonumber(g.productId) or 0
 	p.giftPrice = tonumber(g.price) or p.price
@@ -105,6 +106,7 @@ local function refreshPasses(plr)
 		if not owns and (p.passId or 0) > 0 then
 			local ok, res = pcall(function()
 				return MarketplaceService:UserOwnsGamePassAsync(plr.UserId, p.passId)
+					or (p.offerPassId > 0 and MarketplaceService:UserOwnsGamePassAsync(plr.UserId, p.offerPassId))
 			end)
 			if ok then owns = res == true else failed = true end
 			owns = owns or plr:GetAttribute("Pass_" .. p.key) == true or giftedPass(plr, p.key)
@@ -273,7 +275,7 @@ local lastPassCheck = {}
 local lastAct = {}
 Players.PlayerRemoving:Connect(function(plr) lastPassCheck[plr] = nil passRetries[plr] = nil lastAct[plr] = nil end)
 
-local SHOP_ACTIONS = { state = true, gift = true, serverBoost = true, buy = true }
+local SHOP_ACTIONS = { state = true, gift = true, serverBoost = true, buy = true, buyOffer = true }
 remote.OnServerEvent:Connect(function(plr, action, key, ...)
 	if not SHOP_ACTIONS[action] then return end
 	local tick0 = os.clock()
@@ -365,13 +367,14 @@ remote.OnServerEvent:Connect(function(plr, action, key, ...)
 		MarketplaceService:PromptProductPurchase(plr, id)
 		return
 	end
-	if action ~= "buy" then return end
+	if action ~= "buy" and action ~= "buyOffer" then return end
 	pendingGift[plr] = nil
+	local offer = action == "buyOffer" -- from the offer banner: 5% off when the twin pass exists
 
 	if key == "SpeedPass" then
 		local SS = _G.SpeedShop
 		if SS and SS.buy then
-			local _, reason, tier = SS.buy(plr)
+			local _, reason, tier = SS.buy(plr, offer)
 			if reason == "noProduct" and tier then
 				remote:FireClient(plr, "noProduct", ("x%d Training"):format(tier.mult))
 			end
@@ -387,6 +390,7 @@ remote.OnServerEvent:Connect(function(plr, action, key, ...)
 		return
 	end
 	if e.passId then
+		if offer and (e.offerPassId or 0) > 0 then id = e.offerPassId end
 		MarketplaceService:PromptGamePassPurchase(plr, id)
 	else
 		MarketplaceService:PromptProductPurchase(plr, id)
@@ -407,7 +411,7 @@ end
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(plr, passId, bought)
 	if not bought then return end
 	for _, p in ipairs(PASSES) do
-		if (p.passId or 0) > 0 and p.passId == passId then
+		if ((p.passId or 0) > 0 and p.passId == passId) or ((p.offerPassId or 0) > 0 and p.offerPassId == passId) then
 			local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, plr.UserId, passId)
 			if ok and owns == true and plr.Parent then
 				plr:SetAttribute("Pass_" .. p.key, true)

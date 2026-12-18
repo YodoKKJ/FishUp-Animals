@@ -4,7 +4,8 @@ local M = {}
 
 M.GAME_PASSES = {
     -- price here is only what the game shows: set the same price on the pass page in the Creator Hub
-    Money2  = { passId = 2114573735, price = 120 },
+    -- offerPassId: a twin pass 5% cheaper, sold only from the offer banner (OfferPopupClient). 0 = not made yet
+    Money2  = { passId = 2114573735, price = 120, offerPassId = 0, offerPrice = 114 },
     Luck2   = { passId = 2113621831, price = 399 },
 }
 
@@ -19,10 +20,11 @@ M.VIP_PASS_ID = 0
 -- Training passes, bought in order (each one shows up after the previous): x2 -> x3 -> x4 -> x5.
 -- TODO (owner): these pass ids are still the template's; create our own passes with these prices.
 M.SPEED_PASS_TIERS = {
-    { mult = 2, price =  19, passId = 2114375896, giftProductId = 3742094990 },
-    { mult = 3, price =  49, passId = 2113591706, giftProductId = 3742094997 },
-    { mult = 4, price =  99, passId = 2113935797, giftProductId = 3742095000 },
-    { mult = 5, price = 199, passId = 2114327734, giftProductId = 3742095004 },
+    -- offerPassId / offerPrice: the 5%-off twin pass sold from the offer banner (0 = not made yet)
+    { mult = 2, price =  19, passId = 2114375896, giftProductId = 3742094990, offerPassId = 0, offerPrice =  18 },
+    { mult = 3, price =  49, passId = 2113591706, giftProductId = 3742094997, offerPassId = 0, offerPrice =  47 },
+    { mult = 4, price =  99, passId = 2113935797, giftProductId = 3742095000, offerPassId = 0, offerPrice =  94 },
+    { mult = 5, price = 199, passId = 2114327734, giftProductId = 3742095004, offerPassId = 0, offerPrice = 189 },
 }
 
 M.SPEED_PACKS = {

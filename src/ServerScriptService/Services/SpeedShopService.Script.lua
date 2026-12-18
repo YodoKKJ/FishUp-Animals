@@ -42,26 +42,29 @@ _G.SpeedMult = multOf
 local function ownedPassMult(plr)
     local best = 1
     for _, tier in ipairs(TIERS) do
-        local id = tier.passId or 0
-        if id > 0 then
-            local ok, owns = pcall(function()
-                return MarketplaceService:UserOwnsGamePassAsync(plr.UserId, id)
-            end)
-            if ok and owns == true and tier.mult > best then best = tier.mult end
+        for _, id in ipairs({ tier.passId or 0, tier.offerPassId or 0 }) do
+            if id > 0 and tier.mult > best then
+                local ok, owns = pcall(function()
+                    return MarketplaceService:UserOwnsGamePassAsync(plr.UserId, id)
+                end)
+                if ok and owns == true then best = tier.mult end
+            end
         end
     end
     return best
 end
 
-local function buy(plr)
+local function buy(plr, offer)
     local tier = nextTier(plr)
     if not tier then
         push(plr)
         return false, "maxed"
     end
-    if (tier.passId or 0) > 0 then
+    -- from the offer banner: the 5%-off twin pass, when it exists
+    local id = (offer and (tier.offerPassId or 0) > 0) and tier.offerPassId or (tier.passId or 0)
+    if id > 0 then
         local ok = pcall(function()
-            MarketplaceService:PromptGamePassPurchase(plr, tier.passId)
+            MarketplaceService:PromptGamePassPurchase(plr, id)
         end)
         if not ok then push(plr) end
         return ok, "prompted", tier

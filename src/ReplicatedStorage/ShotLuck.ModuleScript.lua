@@ -14,15 +14,17 @@ L.DICE_ICON = L.FACES[6]
 -- Dice tiers: White = common (fair die), Gold = yellow (rarely rolls 1-2), Rainbow = golden (mostly 5-6),
 -- Crystal = diamond (mostly 5-6, more 6s), Cosmic = the best (mostly 6). Luck = product of all faces.
 -- Dice luck decides the SIZE and the MUTATION of a catch (the bait decides which animal, see CatchRolls).
-L.TIER_ORDER = { "White", "Gold", "Rainbow", "Crystal", "Cosmic" }
-L.TIER_MULT = { White = 1, Gold = 1, Rainbow = 1, Crystal = 1, Cosmic = 1 }
-L.TIER_NAME = { White = "Common", Gold = "Yellow", Rainbow = "Golden", Crystal = "Diamond", Cosmic = "Cosmic" }
+-- Phoenix = only on the Phoenix Rod (almost always 6).
+L.TIER_ORDER = { "White", "Gold", "Rainbow", "Crystal", "Cosmic", "Phoenix" }
+L.TIER_MULT = { White = 1, Gold = 1, Rainbow = 1, Crystal = 1, Cosmic = 1, Phoenix = 1 }
+L.TIER_NAME = { White = "Common", Gold = "Yellow", Rainbow = "Golden", Crystal = "Diamond", Cosmic = "Cosmic", Phoenix = "Phoenix" }
 L.FACE_WEIGHTS = {
 	White = { 1, 1, 1, 1, 1, 1 },
 	Gold = { 0.45, 0.45, 1, 1, 1.05, 1.05 },
 	Rainbow = { 0.3, 0.3, 0.6, 0.8, 2.2, 2.2 },
 	Crystal = { 0.15, 0.15, 0.4, 0.7, 2.6, 3.0 },
 	Cosmic = { 0.05, 0.1, 0.25, 0.6, 2.5, 4.5 },
+	Phoenix = { 0, 0, 0, 0.1, 0.6, 5 },
 }
 L.TIER_COLOUR = {
 	White = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(225, 230, 240)),
@@ -39,6 +41,12 @@ L.TIER_COLOUR = {
 		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(110, 225, 255)),
 		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(40, 150, 235)),
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 245, 255)),
+	}),
+	Phoenix = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 245, 150)),
+		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 170, 30)),
+		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(240, 60, 20)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 210, 80)),
 	}),
 	Cosmic = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 150, 240)),
@@ -62,12 +70,12 @@ L.RAINBOW_TEXT = ColorSequence.new({
 L.SETS = {}
 do
 	local W, G, R, C, X = "White", "Gold", "Rainbow", "Crystal", "Cosmic"
-	local code = { W = W, Y = G, G = R, D = C, C = X }
+	local code = { W = W, Y = G, G = R, D = C, C = X, P = "Phoenix" }
 	local ladder = {
 		"W", "WW", "YW", "YY", "GY", "GYW", "GYY", "GGY", "GGG", "DGG", "DGGW", "DGGY", "DGGG", "DDGG", "DDDG",
 		"DDDGW", "DDDGY", "DDDGG", "DDDDG", "DDDDD", "DDDDDW", "DDDDDY", "DDDDDG", "DDDDDD", "CDDDDD",
 		"CDDDDDW", "CDDDDDY", "CDDDDDG", "CDDDDDD", "CCDDDDD", "CCCDDDD", "CCCCDDD", "CCCCCDD", "CCCCCCD",
-		"CCCCCCC", "CCCCCCCC",
+		"CCCCCCC", "PPPPPPPP",
 	}
 	for i, str in ipairs(ladder) do
 		local set = {}
@@ -91,7 +99,13 @@ do
 	end
 	L.rank.DiamondRod = 34 -- = Rainbow Leviathan
 	L.rank.VIPRod = 35 -- 7 Cosmic dice
-	L.rank.PhoenixRod = 36 -- the only rod with 8 dice
+	L.rank.PhoenixRod = 36 -- the only rod with 8 dice (Phoenix dice)
+end
+
+-- paid rods are much stronger: an extra luck multiplier on top of their dice (shown as a chip in the reveal)
+L.ROD_LUCK = { VIPRod = 5, PhoenixRod = 50 }
+function L.rodLuck(gunId)
+	return L.ROD_LUCK[gunId or ""] or 1
 end
 
 function L.diceSet(step)

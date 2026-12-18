@@ -1,8 +1,9 @@
 -- Sanity check of the catch rules with the real modules (edit mode, no Play needed).
 return function(log)
 	local RS = game.ReplicatedStorage
+	local function fresh0(m) local c = m:Clone() c.Parent = m.Parent local r = require(c) c:Destroy() return r end
 	local R = require(RS.CatchRolls)
-	local SL = require(RS.ShotLuck)
+	local SL = fresh0(RS.ShotLuck)
 	local Rods = require(RS.RodConfig)
 	local Foods = require(RS.FoodConfig)
 	local function fresh(m) local c = m:Clone() c.Parent = m.Parent local r = require(c) c:Destroy() return r end
@@ -21,13 +22,13 @@ return function(log)
 	for _, z in ipairs({ 2, 4, 6, 7, 11, 20 }) do
 		log(("secret zone %d: no bait 1 in %d, best coin bait 1 in %d"):format(z, math.floor(1 / R.secretChance(z, 1)), math.floor(1 / R.secretChance(z, Foods.LIST[15].luck))))
 	end
-	for _, id in ipairs({ "ToyRod", "PirateRod", "IceRod", "RainbowLeviathanRod", "DiamondRod", "VIPRod", "PhoenixRod" }) do
+	for _, id in ipairs({ "ToyRod", "PirateRod", "IceRod", "MechaRod", "RainbowLeviathanRod", "DiamondRod", "VIPRod", "PhoenixRod" }) do
 		local set = SL.diceFor(id)
 		local giant, mut, gold = 0, 0, 0
 		local n = 20000
 		for _ = 1, n do
 			local _, luck = SL.roll(rng, set)
-			luck *= 1.1
+			luck *= 1.1 * SL.rodLuck(id)
 			local size = R.rollSize(rng, luck)
 			local m = R.rollMutation(rng, luck)
 			if size == 6 then giant += 1 end

@@ -1,5 +1,8 @@
 return function(log)
 	local list = {
+		game.ServerScriptService.Services.SpeedShopService,
+		game.ServerScriptService.Services.ShopService,
+		game.ReplicatedStorage.SpeedPassConfig,
 		game.ReplicatedStorage.MonetizationConfig,
 		game.StarterPlayer.StarterPlayerScripts.OfferPopupClient,
 		game.StarterPlayer.StarterPlayerScripts.TrainingHUDClient,
