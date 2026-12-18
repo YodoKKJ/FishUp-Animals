@@ -48,7 +48,7 @@ task.spawn(function()
         local boost = (_G.GlobalBoost and _G.GlobalBoost.value and _G.GlobalBoost.value("money")) or 1
         for _, plr in ipairs(Players:GetPlayers()) do
             local rate, speed = ensure(plr)
-            local mult = math.max(1, tonumber(plr:GetAttribute("MoneyMult")) or 1) * boost * FriendBoost.Multiplier(plr)
+            local mult = math.max(1, tonumber(plr:GetAttribute("MoneyMult")) or 1) * math.max(1, tonumber(plr:GetAttribute("IndexBonus")) or 1) * boost * FriendBoost.Multiplier(plr)
             rate.Value = math.floor((sum[plr.UserId] or 0) * mult)
             speed.Value = math.floor(tonumber(plr:GetAttribute("Speed")) or 0)
         end

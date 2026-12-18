@@ -11,14 +11,18 @@ L.FACES = {
 	"rbxassetid://111329978305847", "rbxassetid://122743159412976", "rbxassetid://83468632190111",
 }
 L.DICE_ICON = L.FACES[6]
--- Dice tiers: White = common (fair die), Gold = yellow (rarely rolls 1-2),
--- Rainbow = golden (mostly rolls 5-6). Luck = product of all faces.
-L.TIER_MULT = { White = 1, Gold = 1, Rainbow = 1 }
-L.TIER_NAME = { White = "Common", Gold = "Yellow", Rainbow = "Golden" }
+-- Dice tiers: White = common (fair die), Gold = yellow (rarely rolls 1-2), Rainbow = golden (mostly 5-6),
+-- Crystal = diamond (mostly 5-6, more 6s), Cosmic = the best (mostly 6). Luck = product of all faces.
+-- Dice luck decides the SIZE and the MUTATION of a catch (the bait decides which animal, see CatchRolls).
+L.TIER_ORDER = { "White", "Gold", "Rainbow", "Crystal", "Cosmic" }
+L.TIER_MULT = { White = 1, Gold = 1, Rainbow = 1, Crystal = 1, Cosmic = 1 }
+L.TIER_NAME = { White = "Common", Gold = "Yellow", Rainbow = "Golden", Crystal = "Diamond", Cosmic = "Cosmic" }
 L.FACE_WEIGHTS = {
 	White = { 1, 1, 1, 1, 1, 1 },
 	Gold = { 0.45, 0.45, 1, 1, 1.05, 1.05 },
 	Rainbow = { 0.3, 0.3, 0.6, 0.8, 2.2, 2.2 },
+	Crystal = { 0.15, 0.15, 0.4, 0.7, 2.6, 3.0 },
+	Cosmic = { 0.05, 0.1, 0.25, 0.6, 2.5, 4.5 },
 }
 L.TIER_COLOUR = {
 	White = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(225, 230, 240)),
@@ -30,6 +34,18 @@ L.TIER_COLOUR = {
 		ColorSequenceKeypoint.new(0.8, Color3.fromRGB(255, 196, 50)),
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 236, 150)),
 	}),
+	Crystal = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(225, 255, 255)),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(110, 225, 255)),
+		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(40, 150, 235)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 245, 255)),
+	}),
+	Cosmic = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 150, 240)),
+		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(170, 80, 255)),
+		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(70, 50, 200)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 220, 255)),
+	}),
 }
 L.RAINBOW_TEXT = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
@@ -39,35 +55,48 @@ L.RAINBOW_TEXT = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 100, 255)),
 })
 
--- Each rod rank moves one step along this list (add a die, or upgrade one).
-L.SETS = {
-	{ "White" },
-	{ "White", "White" },
-	{ "Gold", "White" },
-	{ "Gold", "Gold" },
-	{ "Gold", "Gold", "White" },
-	{ "Rainbow", "Gold", "White" },
-	{ "Rainbow", "Gold", "Gold" },
-	{ "Rainbow", "Rainbow", "Gold" },
-	{ "Rainbow", "Rainbow", "Gold", "White" },
-	{ "Rainbow", "Rainbow", "Gold", "Gold" },
-	{ "Rainbow", "Rainbow", "Rainbow", "Gold" },
-	{ "Rainbow", "Rainbow", "Rainbow", "Rainbow" },
-}
-
-L.rank = {}
-L.RANKS = 1
+-- The dice ladder: each step adds a White die or upgrades the worst die one tier, up to 7 Cosmic dice.
+-- Every coin rod sits on a different step (so every purchase changes the dice); the Diamond Rod is equal
+-- to the Rainbow Leviathan, the VIP Rod is the step above, and only the Phoenix Rod has 8 dice.
+-- (Same ladder as tools/economia/sim_nova.py.)
+L.SETS = {}
 do
-	local order = table.clone(Guns.LIST)
-	table.sort(order, function(a, b) return (a.strength or 0) < (b.strength or 0) end)
-	for r, d in ipairs(order) do L.rank[d.id] = r end
-	L.RANKS = math.max(1, #order)
+	local W, G, R, C, X = "White", "Gold", "Rainbow", "Crystal", "Cosmic"
+	local code = { W = W, Y = G, G = R, D = C, C = X }
+	local ladder = {
+		"W", "WW", "YW", "YY", "GY", "GYW", "GYY", "GGY", "GGG", "DGG", "DGGW", "DGGY", "DGGG", "DDGG", "DDDG",
+		"DDDGW", "DDDGY", "DDDGG", "DDDDG", "DDDDD", "DDDDDW", "DDDDDY", "DDDDDG", "DDDDDD", "CDDDDD",
+		"CDDDDDW", "CDDDDDY", "CDDDDDG", "CDDDDDD", "CCDDDDD", "CCCDDDD", "CCCCDDD", "CCCCCDD", "CCCCCCD",
+		"CCCCCCC", "CCCCCCCC",
+	}
+	for i, str in ipairs(ladder) do
+		local set = {}
+		for ch in str:gmatch(".") do table.insert(set, code[ch]) end
+		L.SETS[i] = set
+	end
 end
 
-function L.diceSet(points)
-	local r = math.clamp(math.floor(tonumber(points) or 1), 1, L.RANKS)
-	local step = 1 + math.floor((r - 1) * (#L.SETS - 1) / math.max(1, L.RANKS - 1) + 0.5)
-	return table.clone(L.SETS[math.clamp(step, 1, #L.SETS)])
+-- ladder step of each rod: coin rods in shop order (the first ones skip a step so the start is quick)
+L.rank = {}
+L.RANKS = #L.SETS
+do
+	local COIN_STEPS = { 1, 3, 5, 7 }
+	for i = 8, 34 do table.insert(COIN_STEPS, i) end -- 31 coin rods, the last (Rainbow Leviathan) = step 34
+	local n = 0
+	for _, d in ipairs(Guns.LIST) do
+		if not d.robux then
+			n += 1
+			L.rank[d.id] = COIN_STEPS[math.min(n, #COIN_STEPS)]
+		end
+	end
+	L.rank.DiamondRod = 34 -- = Rainbow Leviathan
+	L.rank.VIPRod = 35 -- 7 Cosmic dice
+	L.rank.PhoenixRod = 36 -- the only rod with 8 dice
+end
+
+function L.diceSet(step)
+	local r = math.clamp(math.floor(tonumber(step) or 1), 1, #L.SETS)
+	return table.clone(L.SETS[r])
 end
 
 function L.diceFor(gunId)

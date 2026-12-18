@@ -607,19 +607,19 @@ do
 	local lvl = section(page, "Level")
 	levelNow = text(lvl, "", 20, 26, nil, "Now")
 	local lr = row(lvl, 52)
-	local lvlBox = box(lr, "level, e.g. 50", 260)
+	local lvlBox = box(lr, "zone, e.g. 5", 260)
 	local function applySpeed(value)
 		local v = tostring(value):gsub("%s", "")
-		if v == "" then status("type a level, e.g. 50", K.close.hi) return end
+		if v == "" then status("type a level (= zone), e.g. 5", K.close.hi) return end
 		send(("%s speed %s %s"):format(PREFIX, targetName(), v))
 	end
 	button(lr, "SET LEVEL", K.claimed, 200, 52, function() applySpeed(lvlBox.Text) end)
 	lvlBox.FocusLost:Connect(function(enter)
 		if enter then applySpeed(lvlBox.Text) end
 	end)
-	text(lvl, "Thresholds from the zone signs", 18, 22, nil, "Hint")
+	text(lvl, "Level = zone (sets the strength that zone needs)", 18, 22, nil, "Hint")
 	local lg = grid(lvl, 4, 46)
-	local PRESETS = { { "START", 1 }, { "5", 5 }, { "25", 25 }, { "50", 50 }, { "100", 100 }, { "250", 250 }, { "500", 500 }, { "1000", 1000 } }
+	local PRESETS = { { "START", 1 }, { "2", 2 }, { "5", 5 }, { "8", 8 }, { "11", 11 }, { "14", 14 }, { "17", 17 }, { "20", 20 } }
 	for i, d in ipairs(PRESETS) do
 		local b = button(lg, d[1], K.ready, nil, nil, function() applySpeed(d[2]) end)
 		b.LayoutOrder = i

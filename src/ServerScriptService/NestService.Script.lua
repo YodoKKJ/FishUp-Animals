@@ -479,6 +479,7 @@ task.spawn(function()
                 if gain then
 
                     local mult = math.max(1, tonumber(plr:GetAttribute("MoneyMult")) or 1)
+                        * math.max(1, tonumber(plr:GetAttribute("IndexBonus")) or 1)
                         * (_G.GlobalBoost and _G.GlobalBoost.value("money") or 1)
                         * FriendBoost.Multiplier(plr)
                     gain = gain * mult

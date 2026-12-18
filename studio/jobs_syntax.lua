@@ -1,5 +1,18 @@
 return function(log)
 	local list = {
+		game.StarterPlayer.StarterPlayerScripts.TrainingHUDClient,
+		game.ServerScriptService.Services.OfflineEarningsService,
+		game.ServerScriptService.Training,
+		game.ServerScriptService.PlayerListStats,
+		game.ServerScriptService.PlotService,
+		game.ServerScriptService.NestService,
+		game.ServerScriptService.PetIndexService,
+		game.ReplicatedStorage.SpecialEggConfig,
+		game.ReplicatedStorage.UpgradeConfig,
+		game.ReplicatedStorage.FoodConfig,
+		game.ReplicatedStorage.ShotLuck,
+		game.ReplicatedStorage.MutationConfig,
+		game.ReplicatedStorage.CatchRolls,
 		game.StarterPlayer.StarterPlayerScripts.Controllers.AdminController,
 		game.ServerScriptService.Services.AdminService,
 		game.ReplicatedStorage.Tutorial.Config,

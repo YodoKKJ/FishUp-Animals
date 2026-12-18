@@ -1,5 +1,6 @@
 local RS = game:GetService("ReplicatedStorage")
 local L = require(RS:WaitForChild("LevelConfig"))
+local Cfg = require(RS:WaitForChild("GameConfig"))
 
 local M = {}
 local MAX_XP = L.totalFor(L.MAX_LEVEL)
@@ -14,7 +15,7 @@ function M.set(plr, xp)
 	if xp ~= xp then xp = 0 end
 	xp = math.clamp(xp, 0, MAX_XP)
 	xp = 2 * math.floor(xp / 2) -- strength is always an even number
-	local level = L.levelFor(xp)
+	local level = Cfg.levelOf(xp) -- Level = the zone the player's strength reaches
 	plr:SetAttribute("XP", xp)
 	if plr:GetAttribute("Level") ~= level then
 		plr:SetAttribute("Level", level)

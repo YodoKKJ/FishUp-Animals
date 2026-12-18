@@ -18,7 +18,7 @@ end
 local function update(player)
     local profile = _G.Profile and _G.Profile.get(player)
     local ready = profile ~= nil and Config.Enabled
-    local rate = ready and Core.Rate(profile.NestAnimals, incomeOf, player:GetAttribute("MoneyMult"), Config) or 0
+    local rate = ready and Core.Rate(profile.NestAnimals, incomeOf, (tonumber(player:GetAttribute("MoneyMult")) or 1) * math.max(1, tonumber(player:GetAttribute("IndexBonus")) or 1), Config) or 0
     attribute(player, "OfflineEarningsPerDay", rate * Config.SecondsPerDay)
     attribute(player, "OfflineEarningsReady", ready)
     local reward = profile and Core.GetReward(profile, Config)

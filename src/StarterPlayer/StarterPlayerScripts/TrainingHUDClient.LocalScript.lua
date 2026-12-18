@@ -3,8 +3,8 @@ local RS = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
-local L = require(RS:WaitForChild("LevelConfig"))
-local short = require(RS:WaitForChild("GameConfig")).fmtShort
+local Cfg = require(RS:WaitForChild("GameConfig"))
+local short = Cfg.fmtShort
 
 local plr = Players.LocalPlayer
 local pg = plr:WaitForChild("PlayerGui")
@@ -47,7 +47,7 @@ local pulse = track:FindFirstChild("Pulse")
 
 local function refresh()
 	local xp = tonumber(plr:GetAttribute("XP")) or 0
-	local level, have, need = L.progress(xp)
+	local level, have, need = Cfg.levelProgress(xp) -- level = zone, bar = strength to the next zone
 	levelText.Text = "Level " .. level
 	if need > 0 then
 		xpText.Text = short(have) .. "/" .. short(need)

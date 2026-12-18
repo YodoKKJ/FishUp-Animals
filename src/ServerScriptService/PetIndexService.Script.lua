@@ -55,9 +55,10 @@ local function rewardFor(zone)
 	local nextNeed = Cfg.POWER_N and Cfg.POWER_N[zone + 1]
 	local speed
 	if nextNeed then
-		speed = L.xpForStrength(nextNeed) * (IDX.SPEED_NEXT_ZONE_SHARE or 0.5)
+		-- POWER_N is already in strength (= XP) now
+		speed = nextNeed * (IDX.SPEED_NEXT_ZONE_SHARE or 0.5)
 	else
-		speed = L.xpForStrength((Cfg.POWER_N and Cfg.POWER_N[zone]) or 1) * (IDX.SPEED_LAST_ZONE_MULT or 2)
+		speed = ((Cfg.POWER_N and Cfg.POWER_N[zone]) or 1) * (IDX.SPEED_LAST_ZONE_MULT or 2)
 	end
 	speed = math.floor(math.min(math.max(speed, 1), Cfg.SPEED_MAX))
 	return money, speed
@@ -137,6 +138,32 @@ local function push(plr)
 	if s then remote:FireClient(plr, "state", s) end
 end
 
+-- completing a zone's index gives a permanent bonus to money and training. Not cumulative: the best
+-- completed zone counts (Ranch x1.2, Forest x1.3, ... +0.1 per zone). Kept in the IndexBonus attribute.
+IDX.BONUS_FIRST = IDX.BONUS_FIRST or 1.2
+IDX.BONUS_STEP = IDX.BONUS_STEP or 0.1
+local function bonusFor(zone)
+	return IDX.BONUS_FIRST + IDX.BONUS_STEP * (zone - 1)
+end
+
+local function refreshBonus(plr)
+	local prof = profileOf(plr)
+	if not prof then return end
+	local found = {}
+	for _, k in ipairs(prof.PetIndex) do found[k] = true end
+	local best, bestZone = 1, 0
+	for zone = 1, ZONES do
+		local all = #speciesNames(zone) > 0
+		for slot = 1, PER_ZONE do
+			if not found[key(zone, slot)] then all = false break end
+		end
+		if all then best, bestZone = math.max(best, bonusFor(zone)), zone end
+	end
+	best = math.floor(best * 100 + 0.5) / 100
+	if plr:GetAttribute("IndexBonus") ~= best then plr:SetAttribute("IndexBonus", best) end
+	if plr:GetAttribute("IndexBonusZone") ~= bestZone then plr:SetAttribute("IndexBonusZone", bestZone) end
+end
+
 local function discover(plr, zone, slot, silent)
 	zone, slot = tonumber(zone), tonumber(slot)
 	if not zone or not slot then return false end
@@ -146,6 +173,7 @@ local function discover(plr, zone, slot, silent)
 	local k = key(zone, slot)
 	if listHas(prof.PetIndex, k) then return false end
 	table.insert(prof.PetIndex, k)
+	refreshBonus(plr)
 	if not silent then
 		push(plr)
 	end
@@ -287,10 +315,19 @@ remote.OnServerEvent:Connect(function(plr, action, arg, arg2)
 	end
 end)
 
-Players.PlayerAdded:Connect(function(plr) task.spawn(backfill, plr) end)
-for _, plr in ipairs(Players:GetPlayers()) do task.spawn(backfill, plr) end
+local function joined(plr)
+	backfill(plr)
+	for _ = 1, 60 do
+		if profileOf(plr) and #speciesNames(1) > 0 then break end
+		task.wait(1)
+	end
+	refreshBonus(plr)
+end
+Players.PlayerAdded:Connect(function(plr) task.spawn(joined, plr) end)
+for _, plr in ipairs(Players:GetPlayers()) do task.spawn(joined, plr) end
 Players.PlayerRemoving:Connect(function(plr) busy[plr] = nil end)
 
 _G.PetIndex = {
 	discover = discover,
+	bonusFor = bonusFor,
 }

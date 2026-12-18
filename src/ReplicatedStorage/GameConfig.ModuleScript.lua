@@ -73,6 +73,25 @@ do
 	end
 end
 
+-- the player's Level is the zone their strength reaches (it only goes up when a new zone opens)
+function C.levelOf(strength)
+	strength = tonumber(strength) or 0
+	local n = 1
+	for i = 2, C.ZONES do
+		if strength >= (C.POWER_N[i] or math.huge) then n = i else break end
+	end
+	return n
+end
+
+-- level, strength gained inside this zone, strength this zone needs to reach the next (0 at the last)
+function C.levelProgress(strength)
+	strength = tonumber(strength) or 0
+	local n = C.levelOf(strength)
+	local here, nextNeed = C.POWER_N[n] or 0, C.POWER_N[n + 1]
+	if not nextNeed then return n, 0, 0 end
+	return n, math.max(0, strength - here), nextNeed - here
+end
+
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 
 C.TIER_TILES = {
@@ -166,10 +185,10 @@ C.ANIMAL_HOLD = { 2.2, 2.5, 2.8, 3.2, 3.6, 4.0 }
 
 C.ANIMAL_PEN_FILL = 0.80
 
-C.ANIMAL_INCOME_BASE = 1
-C.ANIMAL_INCOME_SIZE = { 1, 2, 5, 15, 60, 300 }
+C.ANIMAL_INCOME_BASE = 5
+C.ANIMAL_INCOME_SIZE = { 0.5, 0.75, 1, 1.5, 2, 3 } -- Tiny..Giant (tuned in tools/economia)
 C.ANIMAL_INCOME_TIER = { 1, 4, 25, 200 }
-C.ANIMAL_INCOME_ZONE = 2.4
+C.ANIMAL_INCOME_ZONE = 2.79
 
 function C.animalIncome(zone, size, tier)
 	zone = math.clamp(math.floor(tonumber(zone) or 1), 1, math.max(C.ZONES, 1))

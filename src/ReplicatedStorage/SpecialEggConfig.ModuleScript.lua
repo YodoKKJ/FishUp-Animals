@@ -23,8 +23,24 @@ M.EGGS = {
 	},
 }
 
+-- secret animals (see CatchRolls.SECRET_BANDS): caught while fishing, not in the index, models in
+-- ReplicatedStorage.SpecialEggs.Secrets.Animals (placeholder cubes made by studio/jobs_secrets.lua for now)
+M.SECRET_ID = "Secrets"
+local secretSet
+local function secretOf(species)
+	if not secretSet then
+		secretSet = {}
+		local ok, Rolls = pcall(require, RS:WaitForChild("CatchRolls"))
+		for _, b in ipairs(ok and Rolls.SECRET_BANDS or {}) do secretSet[b.species] = b end
+	end
+	return secretSet[species]
+end
+M.isSecret = function(species) return type(species) == "string" and secretOf(species) ~= nil end
+
 function M.find(species)
 	if type(species) ~= "string" then return nil end
+	local secret = secretOf(species)
+	if secret then return M.SECRET_ID, { species = species, tier = 4, chance = 0, bonus = 0, color = secret.color } end
 	for id, egg in pairs(M.EGGS) do
 		for _, a in ipairs(egg.animals) do
 			if a.species == species then return id, a end

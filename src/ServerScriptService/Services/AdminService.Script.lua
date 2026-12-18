@@ -255,11 +255,11 @@ handlers.speed = function(admin, who, amount)
         local mult = ({ K = 1e3, M = 1e6, B = 1e9, T = 1e12 })[suffix] or 1
         n = base and (tonumber(base) or 0) * mult or nil
     end
-    if not n then return "give a level, e.g. 1, 50, 500" end
+    if not n then return "give a level (= zone), e.g. 1, 5, 20" end
 
-    local L = require(game:GetService("ReplicatedStorage"):WaitForChild("LevelConfig"))
-    n = math.clamp(math.floor(n), 1, L.MAX_LEVEL)
-    Training.set(player, L.totalFor(n))
+    -- Level = zone: set the strength that zone needs
+    n = math.clamp(math.floor(n), 1, GameCfg.ZONES)
+    Training.set(player, GameCfg.POWER_N[n] or 0)
     audit(admin, "SET_LEVEL", player.UserId, n)
     return ("%s: Level %d = Strength %d"):format(
         player.Name, n, tonumber(player:GetAttribute("Speed")) or 0)

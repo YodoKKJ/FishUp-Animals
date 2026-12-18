@@ -202,6 +202,10 @@ end
 local function silhouette(zone, species)
 	local folder = library(zone)
 	local src = folder and folder:FindFirstChild(species)
+	if not src and species then
+		local ok, Special = pcall(require, RS:WaitForChild("SpecialEggConfig"))
+		src = ok and Special.model(species) or nil
+	end
 	if not src then return nil end
 	local m = src:Clone()
 	m:ScaleTo(m:GetScale() * ((Cfg.ANIMAL_SCALE and Cfg.ANIMAL_SCALE[S.PRESENT_SIZE]) or 1))

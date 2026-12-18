@@ -6,8 +6,8 @@ U.PEN = {
     name = "Pen", title = "Upgrade Pen",
     maxLevel = 12,
     icon = "rbxassetid://99008537305574",
-    prices = { 20e3, 300e3, 3e6, 25e6, 200e6, 1.5e9, 12e9, 100e9, 800e9, 6e12, 40e12 },
-    petsBase = 3, petsPerLevel = 1,
+    prices = { 3.3e4, 2.2e5, 1.5e6, 9.8e6, 6.5e7, 4.3e8, 2.9e9, 1.9e10, 1.3e11, 8.6e11, 5.7e12 },
+    petsBase = 12, petsPerLevel = 3,
     robux = Money.UPGRADES.PEN.prices,
     productIds = Money.UPGRADES.PEN.productIds,
 }

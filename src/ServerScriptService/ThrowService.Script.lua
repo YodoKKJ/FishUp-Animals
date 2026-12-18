@@ -7,6 +7,7 @@ local Foods = require(RS:WaitForChild("FoodConfig"))
 local Rarity = require(RS:WaitForChild("AnimalRarity"))
 local Mutations = require(RS:WaitForChild("MutationConfig"))
 local ShotLuck = require(RS:WaitForChild("ShotLuck"))
+local CatchRolls = require(RS:WaitForChild("CatchRolls"))
 local Walkers = require(script.Parent:WaitForChild("Walkers"))
 local SCOPE = { HitRange = 16, ShotAge = 1, OutX = { 1426, 1574 } }
 local FishCfg = require(RS:WaitForChild("FishingConfig"))
@@ -75,6 +76,19 @@ local function rollHit(zone, tier, luck, minSize)
 	for _, s in ipairs(sizes) do sizeTotal += s.weight end
 	c *= Cfg.SIZES[size].weight / sizeTotal
 	return size, math.max(1, math.floor(1 / math.max(c, 1e-9) + 0.5))
+end
+
+local function speciesByTier(zone)
+	local lib = workspace:FindFirstChild("AnimalLibrary")
+	local folder = lib and lib:FindFirstChild("Zone" .. zone)
+	local byTier = {}
+	for _, m in ipairs(folder and folder:GetChildren() or {}) do
+		local t = Rarity[m.Name] or 1
+		byTier[t] = byTier[t] or {}
+		table.insert(byTier[t], m.Name)
+	end
+	for _, list in pairs(byTier) do table.sort(list) end
+	return byTier
 end
 
 local function surfaceAt(x, z)
@@ -341,20 +355,24 @@ local function throw(plr, hit)
 	end
 	local pass = plr:GetAttribute("Pass_Luck2") == true and (T.LUCK_PASS or 2) or 1
 	local lucky = hit.castLuck or 1
-	local raw = diceLuck * bonus * pass * lucky
+	-- dice luck decides size and mutation; the bait already decided which animal it is (see hook)
+	local raw = diceLuck * pass * lucky
 	local luck = ShotLuck.zoneLuck(raw, zone)
-	local shot = { dice = set, faces = faces, diceLuck = diceLuck, ammo = bonus, pass = pass, lucky = lucky, castGrade = hit.castGrade, raw = raw, eff = luck }
-	local nMults = (bonus > 1.001 and 1 or 0) + (pass > 1.001 and 1 or 0) + (lucky > 1.001 and 1 or 0)
+	local shot = { dice = set, faces = faces, diceLuck = diceLuck, ammo = 1, pass = pass, lucky = lucky, castGrade = hit.castGrade, raw = raw, eff = luck }
+	local nMults = (pass > 1.001 and 1 or 0) + (lucky > 1.001 and 1 or 0)
 	local release = ShotLuck.releaseFor(#set, nMults)
 	plr:SetAttribute("ShotPathZ", land.Z)
 	local flight = math.clamp(T.SHOT_FLIGHT_BASE + dist * T.SHOT_FLIGHT_PER_STUD, T.SHOT_FLIGHT_MIN, T.SHOT_FLIGHT_MAX)
 	local tier, species = hit.tier, hit.species
+	local pre = hit.pre
+	local secret, speciesChance = false, nil
 	if hit.fishing then
 		flight = FISH.CATCH_FLIGHT
-		if hit.pre and hit.pre.species then
-			tier, species = hit.pre.tier, hit.pre.species -- the one that was fought
+		if pre and pre.species then
+			tier, species = pre.tier, pre.species -- the one that was fought
+			secret, speciesChance = pre.secret == true, pre.chance
 		else
-			tier, species = rollCatch(zone, luck)
+			tier, species, secret, speciesChance = CatchRolls.rollSpecies(rng, zone, speciesByTier(zone), bonus * pass)
 		end
 		if not species then
 			state[plr] = "aim"
@@ -362,12 +380,25 @@ local function throw(plr, hit)
 			return
 		end
 	end
-	local size, chance = rollHit(zone, tier, luck, ShotLuck.HIT_MIN_SIZE)
-	local mutation = Mutations.roll(rng, luck)
-	local mutationDef = Mutations.byId(mutation)
-	if mutationDef then chance = chance * mutationDef.chance end
+	if not speciesChance or speciesChance <= 0 then
+		local byTier = speciesByTier(zone)
+		local n = byTier[tier] and #byTier[tier] or 1
+		speciesChance = (CatchRolls.tierChances(byTier, bonus * pass)[tier] or 1) / math.max(1, n)
+	end
+	local size, sizeChance, mutation, mutChance
+	if pre and pre.first then
+		-- a new player's very first catch: picked to impress (see CatchRolls.firstCatch)
+		size, mutation = pre.first.size, pre.first.mutation
+		sizeChance = CatchRolls.sizeWeights(1)[size - CatchRolls.SIZE_FROM + 1] / 100
+		local m = Mutations.byId(mutation)
+		mutChance = m and 1 / m.chance or 1
+	else
+		size, sizeChance = CatchRolls.rollSize(rng, luck)
+		mutation, mutChance = CatchRolls.rollMutation(rng, luck)
+	end
+	local chance = math.max(1, math.floor(1 / math.max(speciesChance * sizeChance * mutChance, 1e-12) + 0.5))
 
-	local epic = T.isEpic(tier, mutation, chance)
+	local epic = secret or (pre and pre.first ~= nil) or T.isEpic(tier, mutation, chance)
 	local rank = 0
 	for i, m in ipairs(Mutations.LIST) do
 		if m.id == mutation then rank = i end
@@ -392,12 +423,20 @@ local function throw(plr, hit)
 		pending[plr] = nil
 		local function tryGrant()
 			if not (plr.Parent and _G.Animals and _G.Animals.grant) or plr:GetAttribute("ProfileCommitBusy") then return false end
-			local ok, tool = pcall(_G.Animals.grant, plr, zone, tier, size, { species = species, mutation = mutation })
+			local opts = { species = species, mutation = mutation }
+			if secret then
+				-- secrets pay a lot more than a legendary (kept as income luck, like the special eggs)
+				local mutLuck = Mutations.luckOf(mutation) or 0
+				opts.luck = ((1 + CatchRolls.SECRET_BONUS / 100) * (1 + mutLuck / 100) - 1) * 100
+			end
+			local ok, tool = pcall(_G.Animals.grant, plr, zone, tier, size, opts)
 			return ok and tool ~= nil
 		end
 		local function markSeen()
 			local P = _G.Profile
 			if P then P.set(plr, "Caught", (P.value(plr, "stats", "Caught") or 0) + 1) end
+			local prof = P and P.get(plr)
+			if prof and not prof.FirstCatchDone then prof.FirstCatchDone = true end
 		end
 		if tryGrant() then
 			markSeen()
@@ -602,9 +641,25 @@ local function hook(plr)
 	local bonus = food and tonumber(food.luck) or 1
 	local pass = plr:GetAttribute("Pass_Luck2") == true and (T.LUCK_PASS or 2) or 1
 	local lucky = c.grade and c.grade.luck or 1
-	local tier, species = rollCatch(c.zone, ShotLuck.zoneLuck(diceLuck * bonus * pass * lucky, c.zone))
-	c.pre = { faces = faces, diceLuck = diceLuck, tier = tier, species = species }
-	local mg = FishCfg.minigameFor(c.zone, Cfg.ZONES, rodIndex(plr), species and tier or nil)
+	-- WHICH animal comes is the bait's job (and the secret's tiny chance); the dice only make it bigger/shinier
+	local byTier = speciesByTier(c.zone)
+	local tier, species, secret, chance = CatchRolls.rollSpecies(rng, c.zone, byTier, bonus * pass)
+	local first
+	local P = _G.Profile
+	local prof = P and P.get(plr)
+	if prof and not prof.FirstCatchDone and (P.value(plr, "stats", "Caught") or 0) == 0 then
+		local ft, fs, fm = CatchRolls.firstCatch(rng)
+		while ft > 1 and not (byTier[ft] and #byTier[ft] > 0) do ft -= 1 end
+		if byTier[ft] and #byTier[ft] > 0 then
+			tier, species, secret = ft, byTier[ft][rng:NextInteger(1, #byTier[ft])], false
+			chance = CatchRolls.tierChances(byTier, 1)[ft] / #byTier[ft]
+			first = { size = fs, mutation = fm }
+		end
+	end
+	c.pre = { faces = faces, diceLuck = diceLuck, tier = tier, species = species, secret = secret, chance = chance, first = first }
+	-- the first catch is a short, easy fight so a new player doesn't lose it
+	local fightTier = species and (first and 1 or tier) or nil
+	local mg = FishCfg.minigameFor(c.zone, Cfg.ZONES, rodIndex(plr), fightTier)
 	c.fightAt = os.clock()
 	c.keys = mg.keys
 	c.window = mg.window

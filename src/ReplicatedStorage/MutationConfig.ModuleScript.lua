@@ -2,18 +2,22 @@ local M = {}
 
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 
+-- ordered from most common to rarest; Golden is the rarest (x5 money)
 M.LIST = {
-	{ id = "Golden", name = "Golden", chance = 75, mult = 2, dark = rgb(170, 110, 20), light = rgb(255, 232, 120) },
-	{ id = "Diamond", name = "Diamond", chance = 225, mult = 3, dark = rgb(30, 175, 205), light = rgb(200, 255, 255) },
-	{ id = "Frozen", name = "Frozen", chance = 450, mult = 4, dark = rgb(175, 215, 245), light = rgb(255, 255, 255) },
-	{ id = "Lava", name = "Lava", chance = 450, mult = 4, dark = rgb(45, 18, 15), light = rgb(255, 115, 25), glow = rgb(255, 110, 30) },
-	{ id = "Neon", name = "Neon", chance = 900, mult = 5, dark = rgb(255, 40, 190), light = rgb(70, 255, 235), glow = rgb(80, 255, 230) },
-	{ id = "Shadow", name = "Shadow", chance = 1500, mult = 6, dark = rgb(12, 8, 18), light = rgb(85, 65, 115), glow = rgb(150, 80, 230) },
-	{ id = "Galaxy", name = "Galaxy", chance = 3000, mult = 8, dark = rgb(25, 20, 110), light = rgb(205, 120, 255), glow = rgb(140, 90, 255) },
-	{ id = "Rainbow", name = "Rainbow", chance = 7500, mult = 12, rainbow = true, glow = rgb(255, 200, 255) },
+	{ id = "Diamond", name = "Diamond", chance = 40, mult = 1.5, dark = rgb(30, 175, 205), light = rgb(200, 255, 255) },
+	{ id = "Frozen", name = "Frozen", chance = 100, mult = 2, dark = rgb(175, 215, 245), light = rgb(255, 255, 255) },
+	{ id = "Lava", name = "Lava", chance = 100, mult = 2, dark = rgb(45, 18, 15), light = rgb(255, 115, 25), glow = rgb(255, 110, 30) },
+	{ id = "Neon", name = "Neon", chance = 250, mult = 2.5, dark = rgb(255, 40, 190), light = rgb(70, 255, 235), glow = rgb(80, 255, 230) },
+	{ id = "Shadow", name = "Shadow", chance = 500, mult = 3, dark = rgb(12, 8, 18), light = rgb(85, 65, 115), glow = rgb(150, 80, 230) },
+	{ id = "Galaxy", name = "Galaxy", chance = 1000, mult = 3.5, dark = rgb(25, 20, 110), light = rgb(205, 120, 255), glow = rgb(140, 90, 255) },
+	{ id = "Rainbow", name = "Rainbow", chance = 2500, mult = 4, rainbow = true, glow = rgb(255, 200, 255) },
+	{ id = "Golden", name = "Golden", chance = 6000, mult = 5, dark = rgb(170, 110, 20), light = rgb(255, 232, 120), glow = rgb(255, 210, 60) },
 }
 
-M.LUCK_POWER = 0.55
+-- dice luck helps the rare ones more: chance = luck ^ power / chance, power from LUCK_POWER_MIN (most
+-- common) to LUCK_POWER_MAX (rarest)
+M.LUCK_POWER_MIN = 0.13
+M.LUCK_POWER_MAX = 0.33
 
 local byId = {}
 for i, m in ipairs(M.LIST) do
@@ -30,11 +34,19 @@ function M.luckOf(id)
 	return m and (m.mult - 1) * 100 or nil
 end
 
+function M.powerOf(m)
+	local k = (m.order - 1) / math.max(1, #M.LIST - 1)
+	return M.LUCK_POWER_MIN + (M.LUCK_POWER_MAX - M.LUCK_POWER_MIN) * k
+end
+
+function M.chanceOf(m, luck)
+	return math.max(1, luck or 1) ^ M.powerOf(m) / m.chance
+end
+
 function M.roll(rng, luck)
-	local boost = math.max(0.5, luck or 1) ^ M.LUCK_POWER
 	for i = #M.LIST, 1, -1 do
 		local m = M.LIST[i]
-		if rng:NextNumber() < math.min(1, boost / m.chance) then return m.id end
+		if rng:NextNumber() < math.min(1, M.chanceOf(m, luck)) then return m.id end
 	end
 	return nil
 end
