@@ -10,6 +10,7 @@ local Mutations = require(ReplicatedStorage:WaitForChild("MutationConfig"))
 local Foods = require(ReplicatedStorage:WaitForChild("FoodConfig"))
 local Trails = require(ReplicatedStorage:WaitForChild("TrailConfig"))
 local Photos = require(ReplicatedStorage:WaitForChild("PetIndexPhotos"))
+local Rods = require(ReplicatedStorage:WaitForChild("RodConfig"))
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -646,17 +647,17 @@ do
 		end)
 	end
 
-	local reb = section(page, "Rebirths")
-	local rr = row(reb, 52)
-	local rebBox = box(rr, "0", 260)
-	local function setRebirths()
-		local n = tonumber(rebBox.Text)
-		if not n then status("type a number of rebirths", K.close.hi) return end
-		send(("%s rebirths %s %d"):format(PREFIX, target(), math.max(0, math.floor(n))))
-	end
-	button(rr, "SET REBIRTHS", K.claimed, 200, 52, setRebirths)
-	rebBox.FocusLost:Connect(function(enter)
-		if enter then setRebirths() end
+	local rods = section(page, "Rods")
+	local rodList = {}
+	for _, r in ipairs(Rods.LIST) do table.insert(rodList, { text = r.name, id = r.id }) end
+	local rodPick = picker(rods, 4, rodList)
+	local rr = row(rods, 52)
+	button(rr, "GIVE + EQUIP", K.ready, 220, 52, function()
+		local v = rodPick.value()
+		if v then send(("%s rod %s %s"):format(PREFIX, target(), v.id)) end
+	end)
+	button(rr, "GIVE ALL RODS", K.claimed, 240, 52, function()
+		send(("%s rod %s all"):format(PREFIX, target()))
 	end)
 
 	local idx = section(page, "Index")
@@ -743,7 +744,7 @@ do
 		if n ~= animalPick.count() then animalPick.set(animalEntries(zonePick.i)) end
 	end
 
-	local bait = section(page, "Ammo")
+	local bait = section(page, "Bait")
 	local baits = {}
 	for _, f in ipairs(Foods.LIST) do table.insert(baits, { text = f.name, id = f.id }) end
 	local baitPick = picker(bait, 4, baits)
@@ -936,9 +937,41 @@ table.insert(refreshers, function()
 	meButton.Visible = not you
 end)
 
+local devGui = Instance.new("ScreenGui")
+devGui.Name = "DevButton"
+devGui.ResetOnSpawn = false
+devGui.DisplayOrder = 50
+devGui.Enabled = false
+do
+	local b = Instance.new("TextButton")
+	b.Name = "Dev"
+	b.AnchorPoint = Vector2.new(1, 0)
+	b.Position = UDim2.new(1, -12, 0, 8)
+	b.Size = UDim2.fromOffset(96, 40)
+	b.BackgroundColor3 = Color3.fromRGB(235, 40, 40)
+	b.AutoButtonColor = true
+	b.FontFace = FONT
+	b.Text = "DEV"
+	b.TextSize = 26
+	b.TextColor3 = WHITE
+	corner(b, 12)
+	stroke(b, 3, INK)
+	local ts = Instance.new("UIStroke")
+	ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	ts.Thickness = 2
+	ts.Color = INK
+	ts.Parent = b
+	b.Activated:Connect(function()
+		ReplicatedStorage.Remotes.OpenPanel:Fire("Admin")
+	end)
+	b.Parent = devGui
+end
+devGui.Parent = PlayerGui
+
 local function setPermission(v)
 	authorized = v
 	screen:SetAttribute("Authorized", v)
+	devGui.Enabled = v == true
 end
 setPermission(false)
 

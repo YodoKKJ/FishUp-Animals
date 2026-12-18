@@ -103,6 +103,27 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(plr, passId, 
 end)
 _G.GrantVip = grantVip
 
+-- dev panel: give a rod ("all" = every rod) and equip it
+_G.GrantRod = function(plr, id)
+	local prof = profileOf(plr)
+	if not prof then return false, "profile is not loaded" end
+	if type(prof.RodsOwned) ~= "table" then prof.RodsOwned = {} end
+	local list = {}
+	if id == "all" then
+		for _, f in ipairs(Rods.LIST) do table.insert(list, f.id) end
+	elseif Rods.byId(id) then
+		list = { id }
+	else
+		return false, "no such rod: " .. tostring(id)
+	end
+	for _, rid in ipairs(list) do
+		if not table.find(prof.RodsOwned, rid) then table.insert(prof.RodsOwned, rid) end
+	end
+	if id ~= "all" then prof.RodEquipped = id end
+	apply(plr)
+	return true, #list
+end
+
 local function robux(plr, id)
 	local def = Rods.byId(id)
 	local prof = profileOf(plr)

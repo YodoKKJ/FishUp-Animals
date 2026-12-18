@@ -376,18 +376,15 @@ handlers.trail = function(admin, who, id)
 	return ("%s: +%d trails (already owned: %d)"):format(player.Name, given, #list - given)
 end
 
-handlers.rebirths = function(admin, who, amount)
+handlers.rod = function(admin, who, id)
 	local player, err = findPlayer(who)
 	if not player then return err end
-	local n = num(amount)
-	if not n then return "give a number" end
-	local Profile = _G.Profile
-	if not (Profile and Profile.get(player)) then return "profile is not loaded" end
-	local Rebirth = require(ReplicatedStorage:WaitForChild("RebirthConfig"))
-	n = math.clamp(math.floor(n), 0, #Rebirth.LEVELS)
-	Profile.set(player, "Rebirths", n)
-	audit(admin, "SET_REBIRTHS", player.UserId, n)
-	return ("%s: Rebirths = %d"):format(player.Name, n)
+	if not _G.GrantRod then return "rods are not loaded yet" end
+	local ok, res = _G.GrantRod(player, tostring(id or ""))
+	if not ok then return res end
+	audit(admin, "GIVE_ROD", player.UserId, tostring(id))
+	if id == "all" then return ("%s: every rod unlocked (%d)"):format(player.Name, res) end
+	return ("%s: got and equipped %s"):format(player.Name, tostring(id))
 end
 
 handlers.index = function(admin, who)

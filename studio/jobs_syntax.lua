@@ -1,5 +1,7 @@
 return function(log)
 	local list = {
+		game.StarterPlayer.StarterPlayerScripts.Controllers.AdminController,
+		game.ServerScriptService.Services.AdminService,
 		game.ReplicatedStorage.Tutorial.Config,
 		game.StarterPlayer.StarterPlayerScripts.SignUpgradeClient,
 		game.StarterPlayer.StarterPlayerScripts.MenuHotbarVisibilityClient,
