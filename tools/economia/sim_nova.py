@@ -90,7 +90,7 @@ def sim(P,seed=1,verbose=False,horizon=30*3600,want_state=False):
             pets.append(inc);pets=sorted(pets,reverse=True)[:cap]
             dt=22+(10 if epic else 0);here+=1
         else:
-            dt=10;xp+=pond_t[pond][1]*2*dt
+            dt=10;xp+=pond_t[pond][1]*2*dt*P.get('tm',1)
         money+=income*dt;t+=dt
         while zone<19 and xp>=POWER_XP[zone+1]:
             zone+=1;here=0;reached[zone]=t;state[zone]=(pond,pen,rod,bait)
