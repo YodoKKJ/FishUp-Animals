@@ -7,6 +7,8 @@ local rodModels = RS:WaitForChild("RodModels")
 local TILT = math.rad(38)
 local GAP = 0.05
 local DOWN = -0.15
+local BACK_SCALE = 0.75 -- the rod on the back is smaller than the one in the hand
+local MAX_BACK_LEN = 5 -- studs: the longest a rod on the back can be
 
 local worn = {}
 
@@ -33,12 +35,17 @@ local function build(who)
 	if not (src and src:GetAttribute("Gun")) then return end
 	local m = src:Clone()
 	m.Name = "BackGun"
-	m:ScaleTo(m:GetScale() * (src:GetAttribute("HoldScale") or 0.6))
+	m:ScaleTo(m:GetScale() * (src:GetAttribute("HoldScale") or 0.6) * BACK_SCALE)
+	-- long rods get shrunk a bit more so the tip never goes into the ground
+	local _, full = m:GetBoundingBox()
+	local longest = math.max(full.X, full.Y, full.Z)
+	if longest > MAX_BACK_LEN then m:ScaleTo(m:GetScale() * MAX_BACK_LEN / longest) end
 	local box, size = m:GetBoundingBox()
 	local rel = box:Inverse() * m:GetPivot()
 	local tip = m:FindFirstChild("Tip")
 	local flip = tip and box:PointToObjectSpace(tip.Position).X < 0
-	local angle = flip and (TILT + math.pi) or TILT
+	-- handle up at the right shoulder, tip down at the left hip (the hand draws it by the handle)
+	local angle = (flip and (TILT + math.pi) or TILT) + math.pi
 	local back = torso.CFrame * CFrame.new(0, DOWN, torso.Size.Z / 2 + size.Z / 2 + GAP) * CFrame.Angles(0, 0, angle)
 	m:PivotTo(back * rel)
 	for _, p in ipairs(m:GetDescendants()) do

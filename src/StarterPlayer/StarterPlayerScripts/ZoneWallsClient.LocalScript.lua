@@ -124,7 +124,8 @@ local function build(n)
 end
 
 local function refresh(w, p)
-	local k = math.clamp(math.log(math.max(p, 1)) / math.log(math.max(w.need, 2)), 0, 1)
+	-- linear: the bar shows exactly how much of the requirement you already have (46 / 270 = 17%)
+	local k = math.clamp(p / math.max(w.need, 1), 0, 1)
 	if p >= w.need then k = 1 end
 	w.fill.Size = UDim2.fromScale(math.max(0.04, k), 1)
 	w.pct.Text = ("%s / %s"):format(Cfg.fmtShort(p), Cfg.fmtShort(w.need))
