@@ -18,7 +18,7 @@ Config.FreeReward = {
 }
 
 Config.Admin = {
-	UserIds = {},
+	UserIds = { 704428836 }, -- Trixinho_Dr (dev). The game creator is admin through OwnerIsAdmin.
 	GroupId = 0,
 	MinRank = 250,
 	StudioAlwaysAdmin = true,
