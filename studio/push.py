@@ -25,7 +25,12 @@ for f in sys.argv[1:]:
                  'if not inst:IsA("%s") then error("wrong class " .. inst:GetFullName()) end\n'
                  'inst.Source = %s\nlog("pushed", inst:GetFullName(), #inst.Source) end\n'
                  % (', '.join('"%s"' % p for p in path), cls, lua_long(code)))
-job = os.path.join(HERE, 'jobs_push.lua')
+# unique temp job per call: several pushes at once must never send each other's code
+job = os.path.join(HERE, 'jobs_push_%d_%d.lua' % (os.getpid(), int(__import__('time').time() * 1000) % 100000))
 open(job, 'w', encoding='utf-8').write('return function(log)\n' + '\n'.join(parts) + '\nreturn "ok"\nend\n')
 r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'run.py'), job, '60'])
+try:
+    os.remove(job)
+except OSError:
+    pass
 sys.exit(r.returncode)

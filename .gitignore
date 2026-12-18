@@ -21,4 +21,4 @@ __pycache__/
 .DS_Store
 Thumbs.db
 blender/export_ponds/
-studio/jobs_pull_tmp.lua
+studio/jobs_pull_*.lua

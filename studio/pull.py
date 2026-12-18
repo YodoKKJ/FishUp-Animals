@@ -17,10 +17,12 @@ for i, (p, parts) in enumerate(items):
     lua.append('do local ok, s = pcall(function() return %s end)' % chain)
     lua.append(' log("@@BEGIN %d") log(ok and s and s.Source or "@@MISSING") log("@@END %d") end' % (i, i))
 lua.append(' return "ok" end')
-job = os.path.join(ROOT, 'jobs_pull_tmp.lua')
+tag = 'jobs_pull_%d_%d' % (os.getpid(), int(__import__('time').time() * 1000) % 100000)
+job = os.path.join(ROOT, tag + '.lua')
 open(job, 'w', encoding='utf-8').write('\n'.join(lua))
 subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'run.py'), job, '90'], capture_output=True)
-res = sorted(f for f in os.listdir(os.path.join(ROOT, 'results')) if f.endswith('jobs_pull_tmp.txt'))[-1]
+res = sorted(f for f in os.listdir(os.path.join(ROOT, 'results')) if f.endswith(tag + '.txt'))[-1]
+os.remove(job)
 out = open(os.path.join(ROOT, 'results', res), encoding='utf-8', errors='replace').read().replace('\r\n', '\n')
 for i, (p, parts) in enumerate(items):
     m = re.search(r'@@BEGIN %d\n(.*?)\n@@END %d' % (i, i), out, re.S)
