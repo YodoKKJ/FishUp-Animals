@@ -2,7 +2,7 @@ local C = {}
 
 -- Strength icon (HUD counter + "+N / cast" over the pond). Empty = the 💪 emoji.
 -- To use a picture: upload it (Studio > Asset Manager) and put its id here, e.g. "rbxassetid://1234567890".
-C.STRENGTH_ICON = ""
+C.STRENGTH_ICON = "rbxassetid://97097517771949" -- fishing rod with a lightning bolt (assets/icons/strength_icon.png)
 
 C.ZONE_LIST = {}
 local RunService = game:GetService("RunService")
