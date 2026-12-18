@@ -185,7 +185,7 @@ C.ANIMAL_HOLD = { 2.2, 2.5, 2.8, 3.2, 3.6, 4.0 }
 
 C.ANIMAL_PEN_FILL = 0.80
 
-C.ANIMAL_INCOME_BASE = 5
+C.ANIMAL_INCOME_BASE = 3.89
 C.ANIMAL_INCOME_SIZE = { 0.5, 0.75, 1, 1.5, 2, 3 } -- Tiny..Giant (tuned in tools/economia)
 C.ANIMAL_INCOME_TIER = { 1, 4, 25, 200 }
 C.ANIMAL_INCOME_ZONE = 2.79

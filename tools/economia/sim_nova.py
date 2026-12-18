@@ -55,7 +55,12 @@ def catch(zone,rod,bait,rng,P):
     return P.get('base',1)*TIER_INC[tier]*SIZE_M[s]*P['zinc']**zone*mult, epic
 
 def build(P):
-    pond=[(0 if i==0 else P['pp0']*P['pg']**(i-1), P['a0']*P['ag']**i) for i in range(30)]
+    def award(i):  # i = level-1; optional two-part curve: a0 -> A20 (levels 1-20), A20 -> A30 (21-30)
+        if 'A20' in P:
+            if i <= 19: return P['a0']*(P['A20']/P['a0'])**(i/19)
+            return P['A20']*(P['A30']/P['A20'])**((i-19)/10)
+        return P['a0']*P['ag']**i
+    pond=[(0 if i==0 else P['pp0']*P['pg']**(i-1), award(i)) for i in range(30)]
     pen=[P['pe0']*P['peg']**i for i in range(11)]
     rods=[0]+[P['r0']*P['rg']**i for i in range(30)]
     baits=[(P['b0']*P['bg']**i, 1.25*(10/1.25)**(i/14)) for i in range(15)]
